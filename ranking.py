@@ -1,5 +1,7 @@
 """Distribuzioni a punti adattate da MATAnalysis, con i valori e i ruoli della Saudi League."""
 import textwrap
+import pdf_report
+from report import title as heading, table
 
 import numpy as np
 import pandas as pd
@@ -59,7 +61,7 @@ def distribution_figure(scores,names,selected,raw,scale):
     return fig
 
 
-def leader_view(l):
+def leader_view(l,season,start,end):
     a,b,c,d=st.columns([1.25,1.3,1,1])
     role=a.selectbox('Ruolo',['Tutti',*sorted(l.role.unique())],key='lead_role')
     unit=b.selectbox('Valori',['Totali','Per 90 minuti'],key='lead_unit')
@@ -96,13 +98,15 @@ def leader_view(l):
         title='Leader per '+LABELS[k]
         cards.append(panel(title,'Rapporto' if k in RATES else unit,leaders(q,k,limit,per90)))
     st.markdown(wrap(grid(*cards)),unsafe_allow_html=True)
+    caption=f'{season} · {start} – {end} · {role} · minimo {minimum} minuti'
+    pdf_report.button('Ranking · Leader',caption,heading(f'Primi {limit} per metrica',note,'Ranking')+grid(*cards),f'Leader_{season}_{end}')
 
 
 def ranking(l,season,start,end):
     view=st.radio('Analisi ranking',['Leader','Confronto giocatori'],horizontal=True,
                   label_visibility='collapsed',key='ranking_view')
     if view=='Leader':
-        return leader_view(l)
+        return leader_view(l,season,start,end)
     a,b,c,d=st.columns([1.3,1.3,1.25,1])
     role=a.selectbox('Ruolo',['Tutti',*sorted(l.role.unique())],key='rank_role')
     club=b.selectbox('Club in evidenza',['Tutte',*sorted(l.team.unique())],key='rank_team')
@@ -161,14 +165,19 @@ def ranking(l,season,start,end):
     if skipped:st.caption('Scala non disponibile per distribuzione costante o campione ridotto · '+', '.join(skipped))
     scores=scores.dropna(axis=1,how='all')
     config={'displayModeBar':False,'responsive':True}
+    plots=[]
+    def chart(frame):
+        fig=distribution_figure(frame,names,selected,raw,scale)
+        plots.append(fig.to_json())
+        return fig
     if len(scores.columns):
         if scale=='Valori per metrica':
             cols=st.columns(2 if len(scores.columns)==4 else min(3,len(scores.columns)))
             for i,k in enumerate(scores):
-                cols[i%len(cols)].plotly_chart(distribution_figure(scores[[k]],names,selected,raw,scale),
+                cols[i%len(cols)].plotly_chart(chart(scores[[k]]),
                     theme=None,width='stretch',config=config,key=f'rank_native_{i}')
         else:
-            st.plotly_chart(distribution_figure(scores,names,selected,raw,scale),theme=None,width='stretch',config=config,key='rank_dist')
+            st.plotly_chart(chart(scores),theme=None,width='stretch',config=config,key='rank_dist')
         st.caption('Un punto per giocatore. La linea tratteggiata indica la media. La posizione ordina i valori dal più alto al più basso.')
         values=[]
         for k in scores:
@@ -182,3 +191,25 @@ def ranking(l,season,start,end):
     out=out.assign(Stagione=season,Dal=start,Al=end,Unità=unit,Soglia=minimum,Campione=len(q))
     st.download_button('Esporta valori e percentili CSV',out.to_csv(sep=';',decimal=',',float_format='%.6f').encode('utf-8-sig'),
                        f'Ranking_{season}_{end}.csv','text/csv',on_click='ignore')
+
+    if plots:
+        caption=f'{season} · {start} – {end} · {role} · {unit} · minimo {minimum} minuti · {len(q)} giocatori'
+        graph='<div class="plot"></div>'
+        body=heading(names.loc[selected],scale+' · '+mode,'Ranking · Confronto giocatori')+kpis(values)
+        body+=grid(*([graph]*len(plots))) if len(plots)>1 else graph
+        body+='<div class="note">Ogni punto rappresenta un giocatore. La linea tratteggiata indica la media. Posizioni in ordine decrescente.</div>'
+        if by_family:
+            body+='<div class="note">Le famiglie sono medie dei percentili disponibili.</div>'
+        if skipped:
+            body+='<div class="note">Scala non disponibile · '+e(', '.join(skipped))+'</div>'
+        # Archivio compatto dei valori sottostanti a ogni punto del grafico.
+        ranks=raw.rank(ascending=False,method='min')
+        rows=[]
+        for i in names.sort_values().index:
+            row=[e(names[i])]
+            for k in chosen:
+                rank=ranks.at[i,k]
+                row.append(f'{fmt(raw.at[i,k])} · {fmt(scores.at[i,k]) if k in scores else "—"} · {int(rank)}°' if pd.notna(rank) else '—')
+            rows.append(row)
+        body+='<div class="appendix">'+heading('Dati del confronto',f'Valore · {scale} · posizione','Ranking')+table(['Giocatore e club',*map(e,chosen)],rows)+'</div>'
+        pdf_report.button('Ranking · '+names.loc[selected],caption,body,f'Ranking_{season}_{end}',plots)

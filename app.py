@@ -1,3 +1,4 @@
+import pdf_report
 from datetime import datetime
 import json
 import re
@@ -38,14 +39,19 @@ def csv(df):
     return df.to_csv(index=False,sep=';',decimal=',',float_format='%.6f').encode('utf-8-sig')
 
 
-def exports(name,body,df,context=''):
+def exports(name,body,df,context='',extra=None):
     slug = re.sub(r'[^\w-]+','_',name).strip('_')
     file = f'{slug}_{season}_{end}'
     caption = f'{season} · {ui.date(start,True)} – {ui.date(end,True)}'
     if context: caption+=' · '+context
-    a,b,_ = st.columns([1.65,1.45,2])
+    a,b,pdf = st.columns([1.65,1.45,2])
     a.download_button('Scarica report HTML',ui.doc(name,caption,body),file+'.html','text/html',width='stretch',on_click='ignore')
     b.download_button('Esporta dati CSV',csv(df),file+'.csv','text/csv',width='stretch',on_click='ignore')
+
+
+    if extra:
+        with pdf:
+            pdf_report.button(name,caption,body,file,extra=extra)
 
 
 def history(pid,minimum,scope,per90,goal_role):
@@ -225,7 +231,21 @@ elif page in ('Giocatori','Portieri'):
     show(body)
     bounds={i:span(i) for i in selected}
     values = pd.DataFrame([dict(stagione=season,dal=bounds[i][0],al=bounds[i][1],finestra=recent,presenze=p.at[i,'games'],giocatore=p.loc[i,'name'],club=p.loc[i,'team'],minuti=p.loc[i,'minutes'],metrica=v,unita=('Rapporto' if k in RATES else unit),valore=p.loc[i,k],percentile=pc.loc[i,k],gruppo=scope,soglia=minimum,campione=n[i]) for i in selected for k,v in LABELS.items() if k not in GK or p.at[i,'role']=='Portieri'])
-    exports(p.loc[pid,'name'],body,values,unit+' · '+scope+' · '+context+' · '+recent+' · '+details)
+    st.caption('Il PDF include la panoramica, le mappe principali, la vista selezionata e, per i portieri, la card.')
+    def dossier():
+        parts=[]
+        views=['Panoramica','Mappe principali']
+        if p.at[pid,'role']=='Portieri':
+            views.append('Card portiere')
+        for view in views:
+            if view==context:
+                parts.append(body)
+            else:
+                parts.append(viste.player(p,pc,pid,n[pid],scope,minimum,unit,other,season,t,l,full_roster,view=view)[0])
+        if context not in views:
+            parts.append(body)
+        return ''.join(parts)
+    exports(p.loc[pid,'name'],body,values,unit+' · '+scope+' · '+context+' · '+recent+' · '+details,extra=dossier)
 else:
     meta = [json.loads((DATA/s/'info.json').read_text()) for s in years]
     show(ui.title('Archivio Saudi Pro League',f'{len(years)} stagioni disponibili')+

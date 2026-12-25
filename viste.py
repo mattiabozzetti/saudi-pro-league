@@ -195,11 +195,11 @@ def match(g,roster,shots,season):
     return heading+f'<div class="scope-label">{ui.e(caption)}</div>'+charts,caption
 
 
-def player(p,pc,pid,n,scope,minimum,unit,other,season,t,l,full_roster=None):
+def player(p,pc,pid,n,scope,minimum,unit,other,season,t,l,full_roster=None,*,view=None):
     who=p.loc[pid]
     is_gk=who.role=='Portieri'
     views=['Panoramica']+(['Card portiere'] if is_gk else [])+['Mappe principali',*c.VIEWS[1:],'Storico e partite']
-    view=st.selectbox('Analisi giocatore',views,key='player_view_'+str(is_gk))
+    view=view or st.selectbox('Analisi giocatore',views,key='player_view_'+str(is_gk))
     if view=='Panoramica':
         selected=[pid] if other is None else [pid,other]
         touches=c.touch_panels(season,l,p,selected)
