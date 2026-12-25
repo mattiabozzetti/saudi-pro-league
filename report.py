@@ -4,7 +4,7 @@ from datetime import datetime
 import math
 import numpy as np
 import pandas as pd
-from analytics import ROOT, META, TEAM_LABELS, LABELS, GROUPS, FAMILIES, standings, with_npxga
+from analytics import ROOT, META, TEAM_LABELS, LABELS, GROUPS, FAMILIES, standings, with_npxga, CLUB_LABELS, RATES
 
 BLUE,GRAY,ORANGE = '#1783b3','#869da9','#ca754a'
 CSS = '\n'.join((ROOT/'styles'/f).read_text() for f in ['theme.css','layout.css','saudi.css'])
@@ -155,10 +155,78 @@ def bar(v,mark=None):
     return f'<div class="bar-track"><div class="bar-fill" style="width:{v if pd.notna(v) else 0:.2f}%"></div>{line}</div>'
 
 
-def leaders(p,k,n=6):
-    top = p.nlargest(n,k)
-    scale = max(top[k].abs().max(),.00001)
-    return ''.join(f'<div class="barline"><div class="pname">{e(row["name"])}<small>{e(row.team)} · {row.minutes:.0f}′</small></div>{bar(max(0,100*row[k]/scale))}<div class="barval">{fmt(row[k])}</div></div>' for _,row in top.iterrows())
+def club_strip(values, selected):
+    """Coordinate lineari per metrica. Il tooltip include anche i punti sovrapposti."""
+    values = values.dropna().sort_values(kind='stable')
+    if values.empty:
+        return '—'
+    low, high = values.iloc[0], values.iloc[-1]
+    positions = {team: 50 if high == low else 4+92*(v-low)/(high-low)
+                 for team,v in values.items()}
+    dots = []
+    for team,x in positions.items():
+        # Su una riga stretta più squadre possono occupare lo stesso pixel.
+        near = [i for i,y in positions.items() if i!=team and abs(y-x)<3.5]
+        tip = ''.join(f'<span>{e(i)} <b>{fmt(values[i])}</b></span>' for i in [team,*near])
+        active = ' chosen' if team==selected else ''
+        side = ' tip-right' if x<35 else ' tip-left' if x>65 else ''
+        dots.append(f'<span class="club-dot{active}{side}" tabindex="0" role="img" '
+                    f'aria-label="{e(team)} · {fmt(values[team])}" style="left:{x:.3f}%">'
+                    f'<span class="club-tip" aria-hidden="true">{tip}</span></span>')
+    return '<div class="club-track">'+''.join(dots)+'</div>'
+
+
+def comparison_rows(means, keys, selected=None):
+    rows = []
+    for k in keys:
+        v = means[k]
+        club = fmt(v.get(selected,np.nan)) if selected is not None else '—'
+        rows.append(f'<tr><th scope="row">{e(CLUB_LABELS[k])}</th><td class="points">{club}</td>'
+                    f'<td>{club_strip(v,selected)}</td><td>{fmt(v.mean())}</td></tr>')
+    return ('<table class="club-plot"><thead><tr><th>Indicatore</th><th>Club</th>'
+            '<th>Distribuzione</th><th>Lega</th></tr></thead><tbody>'+''.join(rows)+'</tbody></table>')
+
+
+def league_comparison(means, groups, selected=None, family='Sintesi'):
+    panels = []
+    seen = set()
+    for name,keys in groups.items():
+        if family!='Tutte le metriche' and name!=family:
+            continue
+        keys = [k for k in keys if k not in seen]
+        if not keys:
+            continue
+        seen.update(keys)
+        title_text = 'Confronto con la lega' if name=='Sintesi' else name
+        hint = 'Medie per gara · dal minimo al massimo'
+        if selected is not None:
+            hint = f'{selected} · {hint}'
+        panels.append(panel(title_text,hint,comparison_rows(means,keys,selected)))
+    return ''.join(panels)
+
+
+def leaders(p,k,n=5,per90=False):
+    """Classifica a punti. I pari merito all'ultimo posto restano visibili."""
+    ordered = p.dropna(subset=[k]).sort_values([k,'minutes','name'],ascending=[False,False,True])
+    if len(ordered)>n and ordered.iloc[n-1][k]==0 and ordered[k].max()>0:
+        ordered=ordered[ordered[k]>0]
+    top = ordered.nlargest(n,k,keep='all')
+    if top.empty or (ordered[k]==0).all():
+        return '<div class="blank">Nessun valore diverso da zero nel periodo</div>'
+    low,high = min(0,top[k].min()),max(0,top[k].max())
+    span = high-low or 1
+    zero = 100*(0-low)/span
+    ranks = top[k].rank(ascending=False,method='min')
+    rows = []
+    for pid,row in top.iterrows():
+        val = row[k]
+        pos = 100*(val-low)/span
+        num = fmt(val,0 if not per90 and k not in RATES and float(val).is_integer() and k in ('goals','assists','shots','sot','prog_ok','takeons','saves','np_goals') else 2)
+        rows.append(f'<div class="leader-row"><span>{int(ranks.at[pid])}</span>'
+                    f'<div class="pname">{e(row["name"])}<small>{e(row.team)} · {row.minutes:.0f}′</small></div>'
+                    f'<div class="leader-axis"><i style="left:{min(zero,pos):.3f}%;width:{abs(pos-zero):.3f}%"></i>'
+                    f'<b style="left:{pos:.3f}%"></b></div><strong>{num}</strong></div>')
+    return '<div class="leader-list">'+''.join(rows)+'</div>'
 
 
 def league(t,p):
@@ -177,8 +245,7 @@ def league(t,p):
              ('Giocatori',str(len(p)),'Con minuti in campo')]
     overview=grid(panel('Classifica','Ultime 5 gare nella colonna Forma',ranked),
         panel('Gol e occasioni','Cumulati per data',chart),wide=True)
-    return kpis(items)+overview+grid(panel('Leader per xG','Totale nel periodo',leaders(p,'xg')),
-        panel('Leader per npxG','Totale senza rigori',leaders(p,'xg_npxg')))
+    return kpis(items)+overview
 
 
 def profile_groups(keeper):

@@ -7,8 +7,8 @@ import plotly.graph_objects as go
 import streamlit as st
 
 from analytics import ALL, ROLE, players, percentiles
-from indicatori import FAMILIES, LABELS, GK
-from report import e, fmt, kpis, wrap
+from indicatori import FAMILIES, LABELS, GK, RATES
+from report import e, fmt, kpis, wrap, grid, panel, leaders
 
 
 def distribution_figure(scores,names,selected,raw,scale):
@@ -59,7 +59,50 @@ def distribution_figure(scores,names,selected,raw,scale):
     return fig
 
 
+def leader_view(l):
+    a,b,c,d=st.columns([1.25,1.3,1,1])
+    role=a.selectbox('Ruolo',['Tutti',*sorted(l.role.unique())],key='lead_role')
+    unit=b.selectbox('Valori',['Totali','Per 90 minuti'],key='lead_unit')
+    per90=unit=='Per 90 minuti'
+    p=players(l,per90)
+    if role!='Tutti':
+        p=p[p.role.eq(role)]
+    if p.empty:
+        st.info('Nessuna presenza con questo ruolo nel periodo.')
+        return
+    maximum=int(p.minutes.max())
+    minimum=c.number_input('Minuti minimi',0,maximum,min(450,maximum//90*30) if per90 else 0,
+                           step=30,key='lead_minutes_'+unit)
+    limit=d.selectbox('Primi giocatori',[5,10,20],key='lead_n')
+    q=p[p.minutes.ge(minimum)]
+    if q.empty:
+        st.info('Nessun giocatore supera la soglia selezionata.')
+        return
+    standard=['goals','assists','xg','xg_npxg','vaep','xt_positive','xa','xt_net']
+    if role=='Portieri':
+        standard=['saves','save_pct','prevented','clean_sheet','faced_xg','faced_npxg','faced_ps','claims']
+    options=[k for k in LABELS if k not in GK or role in ('Portieri','Tutti')]
+    chosen=st.multiselect('Metriche dei leader',options,default=standard,format_func=LABELS.get,
+                          key='lead_metrics_'+str(role=='Portieri'))
+    if not chosen:
+        st.info('Scegli una o più metriche per vedere i leader.')
+        return
+    note=f'{unit} · {len(q)} giocatori · inclusi i pari merito all’ultimo posto.'
+    if 'assists' in chosen:
+        note+=' Gli assist sono stimati sui passaggi chiave seguiti da gol su azione o in contropiede.'
+    st.caption(note)
+    cards=[]
+    for k in chosen:
+        title='Leader per '+LABELS[k]
+        cards.append(panel(title,'Rapporto' if k in RATES else unit,leaders(q,k,limit,per90)))
+    st.markdown(wrap(grid(*cards)),unsafe_allow_html=True)
+
+
 def ranking(l,season,start,end):
+    view=st.radio('Analisi ranking',['Leader','Confronto giocatori'],horizontal=True,
+                  label_visibility='collapsed',key='ranking_view')
+    if view=='Leader':
+        return leader_view(l)
     a,b,c,d=st.columns([1.3,1.3,1.25,1])
     role=a.selectbox('Ruolo',['Tutti',*sorted(l.role.unique())],key='rank_role')
     club=b.selectbox('Club in evidenza',['Tutte',*sorted(l.team.unique())],key='rank_team')

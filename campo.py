@@ -5,10 +5,10 @@ import math
 import numpy as np
 import pandas as pd
 
-from analytics import DATA, LABELS, players, with_npxga
+from analytics import DATA, LABELS, players, with_npxga, SUMMARY
 from report import (
     shot_tip, with_fixtures, panel, grid, table, legend,
-    fmt, e, kpis, bar, delta, pitch, date, shot_summary
+    fmt, e, kpis, bar, delta, pitch, date, shot_summary, comparison_rows
 )
 
 
@@ -2043,92 +2043,12 @@ def comparison(g, t, d, tid):
         & t.match_id.isin(g.match_id)
     ]
 
-    keys = {
-        'points': 'Punti',
-        'xp': 'Punti attesi',
-        'xg': 'xG',
-        'xg_npxg': 'npxG',
-        'xga': 'xG concessi',
-        'npxga': 'npxG concessi',
-        'xgd': 'Differenza xG',
-        'psxg': 'PSxG',
-        'shots': 'Tiri',
-        'prog_ok': 'Progressivi riusciti',
-        'entries': 'Ingressi su passaggio',
-        'field_tilt': 'Field tilt %',
-        'ppda': 'PPDA',
-        'bdp': 'BDP %',
-        'high_recoveries': 'Recuperi alti',
-        'xt_positive': 'xT positivo',
-        'vaep': 'VAEP',
-        'build_seq': 'Costruzioni da 5+ passaggi'
-    }
-
-    league = (
-        t.groupby('team_id')[list(keys)]
-        .mean()
-    )
-
-    avg = g[list(keys)].mean()
-
-    rows = []
-
-    for k, name in keys.items():
-
-        vals = league[k].dropna()
-
-        if vals.empty or pd.isna(avg[k]):
-            continue
-
-        minimum = vals.min()
-        maximum = vals.max()
-
-        def pos(x):
-
-            if maximum > minimum:
-                return (
-                    6
-                    + 88 * (x-minimum)
-                    / (maximum-minimum)
-                )
-
-            return 50
-
-        pts = ''
-
-        for v in vals:
-
-            pts += (
-                f'<i style="left:{pos(v):.1f}%" '
-                f'title="{fmt(v)}"></i>'
-            )
-
-        strip = (
-            f'<div class="strip">{pts}'
-            f'<em style="left:{pos(avg[k]):.1f}%"></em>'
-            '</div>'
-        )
-
-        rows.append([
-            name,
-            fmt(avg[k]),
-            strip,
-            fmt(vals.mean())
-        ])
-
+    keys = SUMMARY
+    league = t.groupby('team')[list(keys)].mean()
     first = panel(
         'Confronto con la lega',
         'Medie per gara · dal minimo al massimo',
-        table(
-            [
-                'Indicatore',
-                'Club',
-                'Distribuzione',
-                'Lega'
-            ],
-            rows,
-            points=(1,)
-        )
+        comparison_rows(league, keys, g.team.iloc[0])
     )
 
     subsets = [

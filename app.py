@@ -3,7 +3,7 @@ import json
 import re
 import pandas as pd
 import streamlit as st
-from analytics import DATA, ROOT, ALL, ROLE, LABELS, keeper_values, with_npxga, coverage, percentiles, players, seasons, standings
+from analytics import DATA, ROOT, ALL, ROLE, LABELS, club_metrics, keeper_values, with_npxga, coverage, percentiles, players, seasons, standings
 import report as ui
 from esporta import club_zip
 import interattivo
@@ -99,9 +99,17 @@ cov = coverage(t,l)
 if cov<.99999:
     st.caption(f'Le formazioni permettono di attribuire il {cov:.2%} delle azioni VAEP. Quelle senza giocatore identificato rimangono nel report di squadra.')
 if page=='Campionato':
-    body = ui.league(t,players(l,False))
-    show(body)
-    exports('Saudi Pro League',body,standings(t))
+    overview = ui.league(t,players(l,False))
+    show(overview)
+    means,groups = club_metrics(t,l)
+    a,b=st.columns(2)
+    selected=a.selectbox('Squadra in evidenza',teams,key='league_highlight')
+    family=b.selectbox('Famiglia di metriche',[*groups,'Tutte le metriche'],key='league_family')
+    st.caption('Ogni pallino rappresenta una squadra. Passaci sopra per leggere nome e valore. '
+               'La colonna Lega mostra la media delle squadre con dati disponibili.')
+    comparison=ui.league_comparison(means,groups,selected,family)
+    show(comparison)
+    exports('Saudi Pro League',overview+comparison,standings(t),selected+' · '+family)
     with st.expander('Report di tutti i club · ZIP'):
         st.caption('Include classifica, report HTML, dati delle gare e percentili per ruolo su 90 minuti. Soglia di riferimento 450 minuti.')
         if st.button('Prepara tutti i report'):

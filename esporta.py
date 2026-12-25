@@ -3,7 +3,7 @@ import io
 import re
 from zipfile import ZipFile, ZIP_DEFLATED
 import pandas as pd
-from analytics import DATA, ROLE, LABELS, with_npxga, coverage, players, percentiles, standings
+from analytics import DATA, ROLE, LABELS, club_metrics, with_npxga, coverage, players, percentiles, standings
 import report as ui
 import campo
 
@@ -18,7 +18,8 @@ def club_zip(t,l,shots,season,minimum=450,field_path=None):
         def add(name,body):
             filename = re.sub(r'[^\w-]+','_',name)+'.html'
             z.writestr(filename,ui.doc(name,period+' · '+note,body))
-        add('Saudi Pro League',ui.league(t,p))
+        means,groups=club_metrics(t,l)
+        add('Saudi Pro League',ui.league(t,p)+ui.league_comparison(means,groups,family='Tutte le metriche'))
         field=campo.read_field(season,t.match_id.unique(),l,field_path)
         for club in sorted(t.team.unique()):
             add(club,campo.complete(t,club,l,shots,field[field.match_id.isin(t[t.team.eq(club)].match_id)]))

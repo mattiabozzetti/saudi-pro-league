@@ -45,6 +45,67 @@ def with_npxga(t):
     return t.assign(npxga=against)
 
 
+# La sintesi è condivisa da Campionato e dal report della singola squadra.
+SUMMARY = {
+    'points':'Punti', 'xp':'Punti attesi', 'xg':'xG', 'xg_npxg':'npxG',
+    'xga':'xG concessi', 'npxga':'npxG concessi', 'xgd':'Differenza xG',
+    'psxg':'PSxG', 'shots':'Tiri', 'prog_ok':'Progressivi riusciti',
+    'entries':'Ingressi su passaggio', 'field_tilt':'Field tilt %', 'ppda':'PPDA',
+    'bdp':'BDP %', 'high_recoveries':'Recuperi alti', 'xt_positive':'xT positivo',
+    'vaep':'VAEP', 'build_seq':'Costruzioni da 5+ passaggi',
+}
+CLUB_LABELS = {
+    **LABELS, **TEAM_LABELS, **SUMMARY, 'goals':'Gol senza autogol',
+    'gd':'Differenza reti', 'npxgd':'Differenza npxG', 'conceded':'Gol subiti dai portieri',
+    'big_chances':'Grandi occasioni su azione e contropiede', 'big_shots':'Grandi occasioni totali',
+    'linked_shots':'Passaggi chiave su tiro', 'gf':'Gol segnati', 'opp_vaep':'VAEP avversario', 'vaep_diff':'Differenza VAEP',
+    'build_exit':'Costruzioni arrivate al terzo finale', 'build_shot':'Costruzioni con tiro',
+    'xg_op':'xG su azione e contropiede', 'xg_open_play':'xG su azione senza contropiedi',
+    'style_progress':'Progressivi V9 %', 'style_long':'Lanci lunghi V9 %',
+    'losses':'Perdite di possesso', 'regain8':'Riconquiste entro 8 s',
+    'second_ball_wins':'Seconde palle vinte',
+    'saves':'Parate', 'xt9_positive':'xT positivo V9',
+}
+
+
+def club_metrics(t, l):
+    """Medie delle singole gare. Per i rapporti conta solo una gara con denominatore valido."""
+    games = with_npxga(t)
+    l = keeper_values(l)
+    keys = ['match_id','team_id']
+    games = games.assign(gd=games.gf-games.ga, npxgd=games.xg_npxg-games.npxga)
+    # Il tipo evento 10 di squadra include anche i blocchi. Le parate dei portieri
+    # usano lo stesso campione dei tiri in porta affrontati, inclusi i cambi.
+    keeper_keys = [k for k in GK if k in SUMS]
+    keeper = l[l.role.eq('Portieri')].groupby(keys)[keeper_keys].sum(min_count=1)
+    games = games.drop(columns=keeper_keys, errors='ignore').join(keeper, on=keys, validate='1:1')
+    missing = [k for k in SUMS if k not in games and k in l]
+    if missing:
+        detail = l.groupby(keys)[missing].sum(min_count=1)
+        games = games.join(detail, on=keys, validate='1:1')
+    rates = {k:factor*games[a]/games[b].where(games[b]>0)
+             for k,(a,b,factor) in RATES.items() if a in games and b in games}
+    games = games.assign(**rates)
+    groups = {
+        'Sintesi':list(SUMMARY),
+        'Risultati e costruzione':'points xp gf ga gd xg xg_npxg xga npxga xgd npxgd psxg psxga vaep opp_vaep vaep_diff build_seq build_exit build_shot'.split(),
+        **{name:list(keys) for name,(_,keys) in zip(GROUPS,META['groups'])},
+        **{name:list(keys) for name,keys in FAMILIES.items()},
+    }
+    groups['Possesso e progressione'] += ['losses']
+    groups['Difesa e pressione'] += ['ppda','bdp','regain8','second_ball_wins']
+    groups['Valore delle azioni'] += ['xt9_positive']
+    # Alcune metriche dei singoli e della V9 descrivono lo stesso indicatore di squadra.
+    aliases = {'accuracy':'execution_pass_accuracy', 'dribble_rate':'dribble_success_pct',
+               'aerial':'aerials', 'aerial_rate':'aerial_win_pct', 'xt100':'xt_per100',
+               'xg_fast':'xg_fastbreak', 'xg_set':'xg_setpiece', 'keypasses':'linked_shots',
+               'clearance':'clearances', 'long_share':'style_long'}
+    groups = {name:list(dict.fromkeys(aliases.get(k,k) for k in cols if k in games))
+              for name,cols in groups.items()}
+    keys = list(dict.fromkeys(k for cols in groups.values() for k in cols))
+    return games.groupby('team')[keys].mean(), groups
+
+
 def standings(t):
     x = with_npxga(t).assign(games=1,w=t.points.eq(3),d=t.points.eq(1),l=t.points.eq(0))
     cols = ['games','points','xp','w','d','l','gf','ga','xg','xg_npxg','xga','npxga','xgd','psxg','vaep','xt_positive','xt_net','shots']
