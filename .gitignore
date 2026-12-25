@@ -1,0 +1,8 @@
+.DS_Store
+__pycache__/
+.venv*/
+recupero/
+report_generati/
+.streamlit/secrets.toml
+.env
+.env.*

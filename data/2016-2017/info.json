@@ -1,0 +1,18 @@
+{
+  "stagione": "2016-2017",
+  "partite": 180,
+  "eventi": 287097,
+  "ultima": "2017-05-04",
+  "eccezioni": [
+    [
+      "2016-11-25Z",
+      "Al Batin Club",
+      "Al Fateh SC"
+    ],
+    [
+      "2017-05-04Z",
+      "Al Fateh SC",
+      "Al Ittihad Club"
+    ]
+  ]
+}

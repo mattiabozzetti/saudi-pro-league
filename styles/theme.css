@@ -1,0 +1,118 @@
+@import url("https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500&display=swap");
+
+:root {
+    --ink: #303030;
+    --line: #dce1e4;
+    --accent: #2185b2;
+    --wash: #eaf5fb;
+    --report-font: Roboto, Arial, sans-serif;
+}
+.stApp, .report-export, [data-testid="stHeader"], [data-testid="stSidebar"] {
+    background: white;
+    color: var(--ink);
+    font-family: var(--report-font);
+}
+[data-testid="stSidebar"] {border-right: 1px solid var(--line)}
+[data-testid="stDecoration"] {display:none}
+.stApp .block-container {padding-top:4.5rem; max-width:1540px}
+.stApp :is(p,label,input,textarea,button,small,summary,h1,h2,h3,h4,table),
+[data-testid="stMarkdownContainer"] :is(div,span,strong,th,td),
+[data-baseweb="select"], [role="option"], [role="listbox"], [data-testid="stSidebarNav"] a {
+    font-family: var(--report-font) !important;
+    color: var(--ink) !important;
+    font-variant-numeric: tabular-nums;
+}
+.stApp :is(h1,h2,h3,h4), .stApp .fm-title, .stApp [class$="-section-title"] {
+    font-size: 1.15rem;
+    font-weight: 500;
+    line-height: 1.4;
+    margin: 0 0 .45rem;
+}
+.stApp .fm-title {letter-spacing:.07em; text-transform:uppercase; font-weight:400}
+.stApp :is(.hero-name,.comparison-name,.home-title,.ranking-title,.arch-title,.sim-title,.sim-name,.team-title,.league-title,.finder-title) {
+    font-size:clamp(1.3rem,2.1vw,1.8rem);
+    line-height:1.25;
+    font-weight:400;
+    overflow-wrap:anywhere;
+}
+.stApp :is([class$="-hero"],.hero-card,.hero-card-large) {
+    border:0;
+    border-block:1px solid var(--line);
+    padding:1rem 0;
+    margin:.5rem 0 1rem;
+    min-height:0;
+}
+.stApp :is([class$="-subtitle"],.hero-context-line,.comparison-context,.small-note,.control-label) {
+    font-size:.84rem; line-height:1.55; margin:.4rem 0;
+}
+.stApp :is([class$="-pill"],[class$="-tag"],.hero-tag,.pill,[class$="-badge"]:not(.overall-badge)) {
+    border:0 !important;
+    padding:0 .45rem;
+    min-height:0;
+    height:auto;
+    font-size:.82rem;
+    font-weight:500;
+}
+.stApp :is([class$="-pill-row"],[class$="-tag-row"],.hero-topline) > span {
+    padding:0 .8rem 0 0;
+    border-right:1px solid var(--line) !important;
+    font-weight:400;
+}
+.stApp :is(.hero-topline,[class$="-pill-row"],[class$="-tag-row"]) > span:last-child {border:0 !important}
+.stApp .hero-info-grid {grid-template-columns:repeat(auto-fit,minmax(115px,1fr));gap:0;max-width:none}
+.stApp .hero-info-box {border:0; border-left:1px solid var(--line); padding:.4rem .65rem; min-height:0;overflow-wrap:anywhere}
+.stApp .hero-info-label {font-size:.78rem}
+.stApp .hero-info-value {font-size:1rem;font-weight:500}
+.stApp .overall-badge {width:100%;height:auto;margin:0;padding:0}
+.stApp .overall-value {font-size:2rem;font-weight:300}
+.stApp :is(.metric-panel,.comparison-panel,.ranking-panel,.arch-card,.glossary-family) {
+    border:0 !important; border-top:1px solid var(--line) !important; padding:.7rem 0;
+}
+.stApp :is(.metric-group-header,.comparison-group-header,.ranking-panel-header,.arch-card-head) {
+    border:0; border-bottom:1px solid var(--line); padding-bottom:.5rem; margin-bottom:0;
+}
+.stApp :is(.metric-group-title,.comparison-group-title,.ranking-panel-title,.glossary-family-title,th,strong) {
+    font-size:.93rem; font-weight:500;
+}
+.stApp :is(.bar-track,.comparison-bar-left,.comparison-bar-right,.league-bar-track,.team-bar-track) {
+    background:#e9eff2; height:6px;
+}
+.stApp :is(.bar-fill,.comparison-fill-left,.comparison-fill-right,.league-bar-fill,.team-bar-fill) {background:var(--accent) !important}
+.stApp .sim-score-ring {background:var(--wash) !important; border-radius:50%}
+.stApp .sim-score-inner {background:white;border-radius:50%}
+.stApp :is(th,tbody tr:hover,.minute-stepper-value) {background:var(--wash)}
+.minute-stepper-value {text-align:center;line-height:2.4rem}
+.stApp :is(.comparison-vs,.comparison-radar-card) {border:0}
+.stApp .comparison-row {grid-template-columns: minmax(3em,auto) 2em 1fr 1.5fr 1fr 2em minmax(3em,auto);gap:5px}
+.stApp .comparison-metric-label {overflow-wrap:anywhere;font-size:.8rem}
+.stApp :is(.sim-player-meta,.ranking-player-meta,.sim-player-name,.ranking-player-name) {white-space:normal;overflow-wrap:anywhere}
+
+/* BaseWeb renders open menus outside the Streamlit app root. */
+[data-baseweb="select"] > div, [data-baseweb="input"], [data-baseweb="base-input"],
+[data-testid="stNumberInput"] button, [role="listbox"], [role="option"] {
+    background:white !important; color:var(--ink) !important; border-radius:3px !important;
+}
+:is([role="option"],[data-baseweb="select"],[data-baseweb="tag"],[data-testid="stMultiSelectTag"]) :is(span,div),
+[role="option"] {color:var(--ink) !important; font-family:var(--report-font) !important}
+[role="option"]:is(:hover,[aria-selected="true"],[data-highlighted="true"]),
+[data-baseweb="tag"], [data-testid="stMultiSelectTag"], [data-testid="stSidebarNav"] a[aria-current="page"] {
+    background:var(--wash) !important; color:var(--ink) !important; border-radius:2px !important;
+}
+[data-baseweb="select"]:focus-within > div, [data-baseweb="input"]:focus-within {border-color:var(--accent) !important}
+[data-testid="stMultiSelect"] [data-baseweb="select"] > div > div:first-child {flex-wrap:wrap; height:auto}
+.report-export {margin:0;text-align:right}
+.report-export button,.stButton button,.stDownloadButton button {
+    background:white; border:1px solid #b9d5e1; border-radius:3px; padding:7px 12px;
+    color:var(--ink);font:400 14px var(--report-font);cursor:pointer;
+}
+.report-export button:hover,.stButton button:hover,.stDownloadButton button:hover {background:var(--wash)}
+
+/* Sidebar controls use the available width on narrow screens. */
+[data-testid="stSidebar"] [data-testid="stVerticalBlock"] {
+    gap: .75rem;
+}
+[data-testid="stSidebar"] :is([data-testid="stSelectbox"], [data-testid="stMultiSelect"],
+[data-testid="stNumberInput"], [data-testid="stSlider"], [data-testid="stRadio"]) {
+    min-width: 0;
+    width: 100%;
+}
