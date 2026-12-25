@@ -162,13 +162,14 @@ def paired_maps(sides,roster,view,filters=None):
     return out+'</div>'
 
 
-def match(g,roster,shots,season):
+def match(g,roster,shots,season,*,view=None,events=None,show_score=True):
     h,a=g.sort_values('home',ascending=False).iloc
     teams=[(h.team_id,h.team),(a.team_id,a.team)]
-    d=c.read_field(season,g.match_id.unique(),roster)
+    d=events if events is not None else c.read_field(season,g.match_id.unique(),roster)
     views=['Andamento',*c.VIEWS[1:],'Formazioni e valori','Indicatori tattici']
-    view=st.selectbox('Analisi partita',views,key='match_view')
+    view=view or st.selectbox('Analisi partita',views,key='match_view')
     heading=f'<div class="match"><div class="name">{ui.e(h.team)}</div><div class="score">{h.gf} – {a.gf}</div><div class="name">{ui.e(a.team)}</div></div>'
+    if not show_score:heading=''
     if view=='Andamento':
         rows=[[ui.TEAM_LABELS[k],ui.fmt(h[k]),ui.fmt(a[k])] for k in ['shots','sot','xg','xg_npxg','psxg','xt_positive','xt_net','vaep','ppda','bdp']]
         shots=ui.with_fixtures(shots,g)
@@ -191,8 +192,33 @@ def match(g,roster,shots,season):
         sides=[(i,name,c.select_lineup(z,roster,mode)) for i,name,z in sides]
         filters,sel=match_pass_filters(sides,roster)
         caption+=' · '+mode+' · '+sel
+        for (tid,name,_),selection in zip(sides,filters):
+            names=roster[roster.team_id.eq(tid)].set_index('player_id').player_name.to_dict()
+            if selection['sender'] is not None or selection['receiver'] is not None:
+                caption+=f" · {name} · {names.get(selection['sender'],'Tutti')} → {names.get(selection['receiver'],'Tutti')}"
     charts=paired_maps(sides,roster,view,filters)
     return heading+f'<div class="scope-label">{ui.e(caption)}</div>'+charts,caption
+
+
+def match_report(g,roster,shots,season,body,context):
+    """Tutte le viste della gara, più il dettaglio se la selezione è filtrata."""
+    events=c.read_field(season,g.match_id.unique(),roster)
+    teams=g.sort_values('home',ascending=False)
+    sides=[(r.team_id,r.team,events[events.team_id.eq(r.team_id)]) for r in teams.itertuples()]
+    parts=[]
+    for view in ['Andamento','Formazioni e valori','Indicatori tattici',*c.VIEWS[1:]]:
+        if view not in c.VIEWS:
+            section=match(g,roster,shots,season,view=view,events=events,show_score=view=='Andamento')[0]
+            if view=='Andamento':
+                parts.append(section)
+                continue
+        else:
+            section=paired_maps(sides,roster,view,[{},{}] if view=='Passaggi' else None)
+        scope='Tutti su azione · Con sostituzioni' if view=='Passaggi' else 'Gara completa'
+        parts.append('<section class="chapter">'+ui.title(view,scope,'Analisi partita')+section+'</section>')
+        if context.startswith(view+' · ') and section not in body:
+            parts.append('<section class="chapter">'+ui.title(view,'','Selezione filtrata')+body+'</section>')
+    return ''.join(parts)
 
 
 def player(p,pc,pid,n,scope,minimum,unit,other,season,t,l,full_roster=None,*,view=None):

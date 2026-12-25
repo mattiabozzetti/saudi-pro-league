@@ -87,8 +87,10 @@ Per eseguire la versione compatta in un ambiente Python 3.12 con le dipendenze d
 
 ## Report PDF
 
-In Giocatori, Portieri e Ranking scegli i filtri, premi **Prepara PDF** e poi **Scarica PDF**. Il file A4 conserva il periodo, le unità e i confronti. Quando cambi la selezione rigenera il PDF.
+In Squadre, Partite, Giocatori, Portieri e Ranking scegli i filtri, premi **Prepara PDF** e poi **Scarica PDF**. Il file A4 conserva il periodo, le unità e i confronti. Quando cambi la selezione rigenera il PDF.
 
 La scheda individuale raccoglie panoramica, mappe principali, vista corrente ed eventuale card portiere. Per includere lo storico seleziona *Storico e partite*. I dettagli dei punti e le definizioni delle metriche sono in appendice. Nel Ranking i leader includono i pari merito. Il confronto aggiunge una tabella con valore, scala e posizione per ogni giocatore.
 
 La stampa usa Playwright e Chrome o Chromium sullo stesso computer dell’app. Sul Mac viene rilevato Google Chrome nella cartella Applicazioni. Su Community Cloud le dipendenze di sistema sono in packages.txt. In alternativa installa il browser con `.venv/bin/python -m playwright install chromium`. Per provare gli export esegui `.venv/bin/python -m tests.pdf_export`.
+
+Il PDF Partite confronta le due squadre per l’intera gara, con andamento, formazioni, indicatori tattici e mappe affiancate. Le viste filtrate che cambiano i grafici sono incluse come approfondimento. Il PDF Squadre comprende il report completo per la finestra scelta e la vista selezionata. Per entrambi è possibile togliere l’appendice dei dettagli mantenendo i grafici.

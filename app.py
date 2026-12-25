@@ -50,8 +50,12 @@ def exports(name,body,df,context='',extra=None):
 
 
     if extra:
+        appendix=True
+        if page in ('Partite','Squadre'):
+            appendix=st.checkbox('Includi appendice con i dettagli dei grafici',True,key='appendix_'+page,
+                                 help='I grafici restano nel PDF. L’appendice elenca i dati visibili al passaggio del mouse e può aggiungere molte pagine.')
         with pdf:
-            pdf_report.button(name,caption,body,file,extra=extra)
+            pdf_report.button(name,caption,body,file,extra=extra,appendix=appendix)
 
 
 def history(pid,minimum,scope,per90,goal_role):
@@ -142,7 +146,14 @@ elif page=='Squadre':
                 html = interattivo.render(season,team,g.match_id)
             b.download_button('Scarica report interattivo',html,f'{team}_{season}_{end}.html','text/html',on_click='ignore')
     show(body)
-    exports(team,body,g,context)
+    def team_pdf():
+        full=campo.complete(t,team,l,shots,events,average=st.session_state.get('club_basis')=='Medie per gara',
+                            lineup=st.session_state.get('club_lineup',campo.LINEUPS[0]))
+        if not context.startswith(('Rendimento','Indicatori tattici')) and body not in full:
+            full+='<section class="chapter">'+ui.title('Vista selezionata',context,team)+body+'</section>'
+        return full
+    st.caption('PDF squadra · Report completo con mappe, rosa e indicatori tattici per le gare selezionate.')
+    exports(team,body,g,recent+' · '+context,extra=team_pdf)
 elif page=='Partite':
     a,b = st.columns([1,2])
     team = a.selectbox('Squadra',['Tutte']+teams,key='club_match')
@@ -153,7 +164,9 @@ elif page=='Partite':
     g = t[t.match_id.eq(mid)]
     body,context=viste.match(g,l[l.match_id.eq(mid)],shots[shots.match_id.eq(mid)],season)
     show(body)
-    exports(choices[mid],body,g,context)
+    st.caption('PDF partita · Gara completa con formazioni, grafici, mappe affiancate e dettaglio degli eventuali filtri.')
+    exports(choices[mid],body,g,context,extra=lambda:viste.match_report(
+        g,l[l.match_id.eq(mid)],shots[shots.match_id.eq(mid)],season,body,context))
 elif page=='Metriche':
     viste.metrics()
 elif page=='Ranking':

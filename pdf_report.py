@@ -34,15 +34,36 @@ body{margin:0;padding:0!important}
 .spl .appendix{break-before:page}
 .spl .appendix td:first-child{width:24%}
 .spl .appendix td{text-align:left}
+.spl .chapter{margin:0;padding:8px 0 0;break-before:page}
+.spl .match,.spl .match-pair,.spl .paired{break-inside:avoid}
+.spl .paired>.panel{display:block}
+.spl .paired .head{padding:8px 10px}
+.spl .paired .match-label{color:#113954;font-size:18px;font-weight:bold}
+.spl .match-pair table{table-layout:fixed}
+.spl .match-pair table :is(td,th){font-size:12px!important;padding:6px 2px!important}
+.spl .match-pair table :is(td,th):first-child{width:30%}
 .spl .plot svg{max-width:100%;height:auto}
 """
 # Riporta le informazioni accessibili solo con il puntatore in una tabella indicizzata.
-DETAILS = """() => {
+DETAILS = """appendix => {
+ for(const group of document.querySelectorAll('.paired')){
+   const cards=[...group.children];
+   for(let i=0;i<cards.length;i+=3){
+     const pair=group.cloneNode(false);
+     group.before(pair);pair.append(...cards.slice(i,i+3));
+   }
+   group.remove();
+ }
  const root=document.querySelector('.spl'), rows=[];
- for(const item of root.querySelectorAll('.metric-row[title],.shot-point,svg title')){
-   const panel=item.closest('.panel')?.querySelector('.head b')?.textContent || 'Grafico';
+ for(const item of appendix ? root.querySelectorAll('.metric-row[title],.shot-point,svg title') : []){
+   const chart=item.closest('.paired')?.querySelector('.match-label')?.textContent;
+   const panel=[chart,item.closest('.panel')?.querySelector('.head b')?.textContent].filter(Boolean).join(' · ') || 'Grafico';
    const label=item.matches('.metric-row')? item.firstElementChild.textContent : panel;
-   rows.push([label,item.getAttribute('title')||item.getAttribute('aria-label')||item.textContent]);
+   const detail=item.getAttribute('title')||item.getAttribute('aria-label')||item.textContent;
+   const last=rows.at(-1);
+   if(item.matches('svg title') && last && last[0]===label && last[1].length<200)
+      last[1]+='   /   '+detail;
+   else rows.push([label,detail]);
  }
  if(rows.length){
    const section=document.createElement('div');
@@ -77,7 +98,7 @@ DETAILS = """() => {
  }
 }"""
 
-def render(name,caption,body,plots=()):
+def render(name,caption,body,plots=(),appendix=True):
     from playwright.sync_api import sync_playwright
     chrome=shutil.which('chromium') or shutil.which('google-chrome')
     mac=Path('/Applications/Google Chrome.app/Contents/MacOS/Google Chrome')
@@ -104,7 +125,7 @@ def render(name,caption,body,plots=()):
                        const img=new Image();img.src=url;img.width=width;img.height=height;
                        await img.decode();el.replaceChildren(img);
                     }""",[i,json.loads(spec)])
-            page.evaluate(DETAILS)
+            page.evaluate(DETAILS,appendix)
             strip='width:100%;margin:0 12mm;color:#214763;font:9px Arial;display:flex;justify-content:space-between;padding:6px 0;'
             header=f'<div style="{strip}border-bottom:2px solid #147fac"><b>SAUDI PRO LEAGUE　 /　 ANALISI</b><b>{e(name)}</b></div>'
             footer=f'<div style="{strip}border-top:1px solid #bdd4df"><span>PannaData · Opta　 /　 {e(caption.split(" · ")[0])}　 /　 Dati retrospettivi</span><span><b class="pageNumber"></b>　/　<span class="totalPages"></span></span></div>'
@@ -115,14 +136,14 @@ def render(name,caption,body,plots=()):
             browser.close()
 
 
-def button(name,caption,body,file,plots=(),extra=None):
-    key=hashlib.sha256((name+caption+body+''.join(plots)).encode()).hexdigest()
+def button(name,caption,body,file,plots=(),extra=None,appendix=True):
+    key=hashlib.sha256((str(appendix)+name+caption+body+''.join(plots)).encode()).hexdigest()
     if st.button('Prepara PDF',key='make_'+key,width='stretch'):
         with st.spinner('Impaginazione del report…'):
             try:
                 content=body if extra is None else extra()
                 with ThreadPoolExecutor(max_workers=1) as pool:
-                    data=pool.submit(render,name,caption,content,plots).result()
+                    data=pool.submit(render,name,caption,content,plots,appendix).result()
                 st.session_state['pdf_export']=(key,data)
             except Exception:
                 import logging
