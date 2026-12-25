@@ -126,7 +126,8 @@ def arrows(d,carry=False,c=BLUE):
         angle=math.degrees(math.atan2(Y-y,X-x))
         good=carry or r.ok
         color=c if good else RED
-        s+=f'<g opacity="{.53 if len(z)>110 else .82}" fill="{color}"><title>{e(r.player_name)} · {r.minute}′ · {fmt(r.carry_xt if carry else r.xt,3)} xT</title><path d="M{x:.1f} {y:.1f}L{X:.1f} {Y:.1f}" stroke="{color}" stroke-width="1.4" {"stroke-dasharray=\u00274 3\u0027" if not good else ""}/><path d="M0 0L-7 -3L-7 3Z" transform="translate({X:.1f} {Y:.1f}) rotate({angle:.1f})"/></g>'
+        dash = 'stroke-dasharray="4 3"' if not good else ''
+s += f'<g opacity="{.53 if len(z)>110 else .82}" fill="{color}"><title>{e(r.player_name)} · {r.minute}′ · {fmt(r.carry_xt if carry else r.xt,3)} xT</title><path d="M{x:.1f} {y:.1f}L{X:.1f} {Y:.1f}" stroke="{color}" stroke-width="1.4" {dash}/><path d="M0 0L-7 -3L-7 3Z" transform="translate({X:.1f} {Y:.1f}) rotate({angle:.1f})"/></g>'
     return surface(s,color=c)+legend((c,'Conduzione stimata' if carry else 'Riuscito'),*([(RED,'Fallito')] if not carry else []))+limit_note(z,limit)
 
 
