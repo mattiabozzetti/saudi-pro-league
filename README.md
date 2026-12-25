@@ -4,12 +4,12 @@ Report di campionato, squadra, partita e giocatore a partire dai Parquet delle 1
 
 ## Streamlit
 
-- Repository privato `mattiabozzetti/saudi-pro-league`
+- Repository [mattiabozzetti/saudi-pro-league](https://github.com/mattiabozzetti/saudi-pro-league)
 - Branch `main`
 - File principale `app.py`
 - Python `3.12` e dipendenze in `requirements.txt`
 
-I dati elaborati sono in `data/`. L’app non richiede credenziali per leggere i Parquet. Mantieni privato l’accesso ai dati e ai report.
+I dati elaborati sono in `data/`. L’app non richiede credenziali per leggere i Parquet. I dati grezzi e i pesi dei modelli restano esclusi dal repository.
 
 Per avviare una copia locale dal repository esegui questi comandi dalla cartella del progetto.
 

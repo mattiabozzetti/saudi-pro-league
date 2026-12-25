@@ -1,6 +1,6 @@
 # Saudi League · materiali recuperati il 24 dicembre 2026
 
-La fonte operativa è [PannaData, release opta-latest](https://github.com/peteowen1/pannadata/releases/tag/opta-latest), indicata nel README del generatore Abha. Nessuna statistica di MATAnalysis è stata importata. Su GitHub vengono versionati i dati elaborati in un repository privato. La directory recupero è esclusa da Git per mantenere locali i dati grezzi, i pesi e gli allegati.
+La fonte operativa è [PannaData, release opta-latest](https://github.com/peteowen1/pannadata/releases/tag/opta-latest), indicata nel README del generatore Abha. Nessuna statistica di MATAnalysis è stata importata. La cartella `data/` su GitHub contiene i dati elaborati per stagione. La directory recupero è esclusa da Git per mantenere locali i dati grezzi, i pesi e gli allegati.
 
 ## Mappa della cartella
 
