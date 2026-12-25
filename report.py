@@ -200,7 +200,7 @@ def pct_color(pct):
     return ('#147CA4' if pct>=90 else '#278DB8' if pct>=75 else '#57A9C9' if pct>=50 else '#83C2D8' if pct>=25 else '#B6D7E3')
 
 
-def profile(p,pct,selected,n,scope,minimum,unit,other=None,groups=None):
+def profile(p,pct,selected,n,scope,minimum,unit,other=None,groups=None,touches=None):
     from indicatori import DESCRIPTION
     r=p.loc[selected]
     keeper=r.role=='Portieri'
@@ -211,6 +211,11 @@ def profile(p,pct,selected,n,scope,minimum,unit,other=None,groups=None):
     note=f'{unit} · {scope} · {n} giocatori con almeno {minimum} minuti'
     if other is not None:note+=f' · Linea scura per {p.at[other,"name"]}'
     out+='<div class="note">'+e(note)+'</div>'
+    if touches:
+        if len(touches)==1:
+            out='<div class="profile-top"><div>'+out+'</div><div>'+touches[0]+'</div></div>'
+        else:
+            out+=grid(*touches)
     cards=[]
     for group,keys in profile_groups(keeper).items():
         if groups and group not in groups:continue

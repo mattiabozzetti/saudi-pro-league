@@ -1,4 +1,6 @@
 from streamlit.testing.v1 import AppTest
+import pandas as pd
+from analytics import DATA
 app=AppTest.from_file('app.py',default_timeout=45).run()
 def check():
     if app.exception:raise RuntimeError([i.message for i in app.exception])
@@ -15,11 +17,19 @@ for page,label in [('Squadre','Analisi'),('Partite','Analisi partita'),('Giocato
             choose('Finestra nel periodo',window)
             assert next(i.value for i in app.selectbox if i.label=='Giocatore')==pid
         assert any('5 presenze' in item.value for item in app.caption)
+        assert any('Heatmap dei tocchi' in m.value and '<svg' in m.value for m in app.markdown)
+        peer=next(i for i in app.selectbox if i.label=='Confronta con')
+        roster=pd.read_parquet(DATA/app.selectbox[0].value/'giocatori.parquet',columns=['player_id'])
+        other=next(i for i in roster.player_id.unique() if peer.format_func(i)==peer.options[0])
+        peer.set_value(other).run()
+        check()
+        assert any(m.value.count('Heatmap dei tocchi')==2 for m in app.markdown)
     if page=='Partite':
         assert any('npxG race' in m.value for m in app.markdown)
     for v in next(i for i in app.selectbox if i.label==label).options:
         print(page,v,flush=True)
         choose(label,v)
+        assert all('\n' not in m.value for m in app.markdown if '<svg' in m.value)
         if v=='Passaggi':
             for mode in ('Solo titolari','Fino al primo cambio','Con sostituzioni'):
                 choose('Giocatori in passmap',mode)

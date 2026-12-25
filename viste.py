@@ -201,7 +201,9 @@ def player(p,pc,pid,n,scope,minimum,unit,other,season,t,l,full_roster=None):
     views=['Panoramica']+(['Card portiere'] if is_gk else [])+['Mappe principali',*c.VIEWS[1:],'Storico e partite']
     view=st.selectbox('Analisi giocatore',views,key='player_view_'+str(is_gk))
     if view=='Panoramica':
-        body=ui.profile(p,pc,pid,n,scope,minimum,unit,other)
+        selected=[pid] if other is None else [pid,other]
+        touches=c.touch_panels(season,l,p,selected)
+        body=ui.profile(p,pc,pid,n,scope,minimum,unit,other,touches=touches)
         if other is not None:
             rows=[[ui.e(LABELS[k]),ui.fmt(p.at[pid,k]),ui.fmt(pc.at[pid,k],0),ui.fmt(p.at[other,k]),ui.fmt(pc.at[other,k],0)] for k in LABELS if k not in GK or is_gk]
             body+=ui.panel('Confronto diretto',unit,ui.table(['Metrica',ui.e(who['name']),'P',ui.e(p.at[other,'name']),'P'],rows))

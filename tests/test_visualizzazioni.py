@@ -80,6 +80,23 @@ class TestViste(unittest.TestCase):
                 self.assertIn(f'{r.team} · {report.fmt(r.xg_npxg)}',non_pen)
             self.assertEqual(full.count('<circle ')-non_pen.count('<circle '),int(d.penalty.sum()))
 
+    def test_tocchi(self):
+        frame=pd.DataFrame(dict(type_id=[1,3,7,10,16,19,44,44,4,50,61,1,1],
+                                outcome=[1,0,1,1,1,1,0,1,0,1,0,1,0],
+                                x=[0,5,10,15,20,25,30,35,40,45,50,101,None],y=100))
+        self.assertEqual(list(campo.touch_events(frame).index),[0,1,2,3,4,7,9,10])
+        l=player_window(self.t,self.l,5)
+        p=players(l)
+        ids=[p[p.role.eq('Portieri')==keeper].index[0] for keeper in (False,True)]
+        panels=campo.touch_panels('2026-2027',l,p,ids)
+        for pid,html in zip(ids,panels,strict=True):
+            matches=l.loc[l.player_id.eq(pid),'match_id']
+            d=campo.read_field('2026-2027',matches,self.l)
+            count=len(campo.touch_events(d[d.player_id.eq(pid)]))
+            self.assertIn(f'{report.fmt(count,0)} azioni sul pallone',html)
+            self.assertIn('filter:blur',html)
+            self.assertIn(report.e(p.at[pid,'name']),html)
+
     def test_due_colonne(self):
         for view in campo.VIEWS[1:]:
             html=paired_maps(self.sides,self.l,view,[{},{}])

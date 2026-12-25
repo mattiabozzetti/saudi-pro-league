@@ -17,7 +17,10 @@ st.html('<style>'+ui.CSS+'</style>')
 
 
 def show(html):
-    st.markdown(ui.wrap(html),unsafe_allow_html=True)
+    # Markdown interpreta i rientri degli SVG multilinea come blocchi di codice.
+    # st.html nella versione in uso rimuove i grafici SVG durante la sanitizzazione.
+    inline = re.sub(r'[\r\n]+[ \t]*', ' ', ui.wrap(html))
+    st.markdown(inline,unsafe_allow_html=True)
 
 
 @st.cache_data(show_spinner=False,max_entries=20)
@@ -240,6 +243,8 @@ if page in ('Portieri','Giocatori','Squadre','Partite'):
         st.caption(f'Tiri nello specchio senza portiere attribuibile nel periodo · {missing}. Restano nei totali di squadra.')
 with st.expander('Metodo, percentili e copertura'):
     st.markdown('''**Percentili.** P85 significa che l’85% del gruppo ha un valore minore o uguale. Servono almeno tre valori e una distribuzione non costante. I pari merito hanno lo stesso rango. I valori per 90 sono i totali divisi per i minuti e moltiplicati per 90.
+
+**Heatmap dei tocchi.** Ogni azione sul pallone con coordinate valide conta una volta. Includiamo passaggi, dribbling, tiri, contrasti, intercetti, respinte, recuperi, controlli, perdite, duelli aerei vinti e interventi del portiere. Escludiamo cambi, falli e ricezioni stimate. I conteggi per zona sono totali delle presenze selezionate, anche nella vista per 90 minuti.
 
 **Progressivi.** Passaggi su azione che riducono la distanza dalla porta di almeno il 25% e quella dal fondo di almeno il 10%. La versione V9 usa una soglia fissa di 20 punti di campo.
 

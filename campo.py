@@ -354,6 +354,41 @@ def draw_heat(data, peak=None):
 # EVENTI E MARCATORI
 # ============================================================
 
+# Stima dai soli eventi sul pallone. Il feed non espone ogni contatto fisico.
+TOUCH_TYPES = (1, 2, 3, 7, 8, 10, 11, 12, 13, 14, 15, 16, 41, 49, 50, 52, 54, 59, 61)
+
+
+def touch_events(events):
+    on_ball = events.type_id.isin(TOUCH_TYPES)
+    won_header = events.type_id.eq(44) & events.outcome.eq(1)
+    valid = events.x.between(0, 100) & events.y.between(0, 100)
+    return events.loc[(on_ball | won_header) & valid, ['x', 'y']]
+
+
+def touch_panels(season, appearances, p, selected):
+    """Una lettura mirata del Parquet, senza caricare le altre mappe del profilo."""
+    filters = [
+        [('player_id', '=', pid),
+         ('match_id', 'in', appearances.loc[appearances.player_id.eq(pid), 'match_id'].unique().tolist())]
+        for pid in selected
+    ]
+    events = pd.read_parquet(
+        DATA / season / 'campo.parquet',
+        columns=['player_id', 'type_id', 'outcome', 'x', 'y'],
+        filters=filters,
+    )
+    maps = [density(touch_events(events[events.player_id.eq(pid)])) for pid in selected]
+    peak = max((data[1].max() for data in maps if data is not None), default=0)
+    panels = []
+    for pid, data in zip(selected, maps):
+        total = int(data[0].sum()) if data is not None else 0
+        heading = 'Heatmap dei tocchi'
+        if len(selected) > 1:
+            heading += ' · ' + p.at[pid, 'name']
+        panels.append(panel(heading, f'{fmt(total, 0)} azioni sul pallone', draw_heat(data, peak)))
+    return panels
+
+
 def sample(d, limit):
 
     if len(d) <= limit:
@@ -1410,7 +1445,8 @@ def value(z, *, layout=grid, make=panel, heat=heat):
         ),
         make(
             'VAEP netto',
-                 heat(
+            'Valore per zona',
+            heat(
                 z,
                 'vaep',
                 signed=True

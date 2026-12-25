@@ -128,3 +128,10 @@
 .spl .shot-point:focus-visible>circle{stroke:#172f42}
 
 .spl .match-pair>.panel{min-width:0}
+
+.spl .profile-top{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:30px;align-items:center;margin-bottom:16px}
+.spl .profile-top .kpis{grid-template-columns:repeat(3,minmax(0,1fr));row-gap:16px}
+.spl .profile-top .kpi:nth-child(3n+1){padding-left:0;border-left:none}
+.spl .profile-top .panel{margin:0 auto;max-width:470px}
+.spl .profile-top .note{padding:9px 12px}
+@media(max-width:800px){.spl .profile-top{grid-template-columns:1fr;gap:4px;margin-bottom:24px}}
