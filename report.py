@@ -257,7 +257,7 @@ def profile_groups(keeper):
         'Prese e uscite':['claims','punches','sweeps','pickups'],
         'Distribuzione dal fondo':FAMILIES['Riprese di gioco'],
     }
-    for k in ['Passaggi','Progressione','Valore delle azioni','Difesa e duelli','Creazione','Dribbling e conduzioni','Finalizzazione','Qualità del tiro','Finalizzazione su piazzato','Catene e contropiede']:
+    for k in ['Passaggi','Progressione','Valore delle azioni','Difesa e duelli','Creazione','Dribbling e conduzioni','Finalizzazione','Qualità del tiro','Finalizzazione su piazzato','Catene e contropiede','Costruzione, piazzati e transizioni']:
         groups[k]=FAMILIES[k]
     return groups
 
@@ -284,7 +284,9 @@ def profile(p,pct,selected,n,scope,minimum,unit,other=None,groups=None,touches=N
         else:
             out+=grid(*touches)
     cards=[]
-    for group,keys in profile_groups(keeper).items():
+    families=profile_groups(keeper)
+    for group in sorted(families,key=lambda name:name!='Costruzione, piazzati e transizioni'):
+        keys=families[group]
         if groups and group not in groups:continue
         rows=''
         for k in keys:
@@ -298,6 +300,35 @@ def profile(p,pct,selected,n,scope,minimum,unit,other=None,groups=None,touches=N
             rows+=f'<div class="metric-row" title="{e(hint)}"><div>{e(LABELS[k])}</div><div class="metric-value">{fmt(r[k])}</div>{track}<div class="metric-pct">{score}</div></div>'
         cards.append(panel(group,'Valore e percentile',rows))
     return out+'<div class="profile-families">'+''.join(cards)+'</div>'
+
+
+def six_panel(sides, average=False):
+    from analytics import team_six, SIX, players
+    data = [team_six(l,average) for _,l in sides]
+    def value(d,k):
+        v = fmt(d[k])
+        if k in ('break_pct','first_pct') and pd.notna(d[k]):
+            v += '%'
+        if k in RATES:
+            a,b,_ = RATES[k]
+            if d[b]:
+                v += f' <small>({fmt(d[a],2 if k=="corner100" else 0)} / {int(d[b])})</small>'
+        return v
+    rows = [[e(CLUB_LABELS[k]),*[value(d,k) for d in data]] for k in SIX]
+    note = ('<details><summary>Come leggere i valori</summary><small>'
+            'Buildup somma i crediti individuali, esclusi rifinitore e tiratore. xT Received somma il valore positivo ricevuto su azione. '
+            'Tra parentesi trovi xG e corner battuti, primi contatti offensivi e contatti identificati in area entro 8 s, '
+            'contropiedi con almeno due partecipanti e contropiedi totali (tiro o xT positivo entro 12 s da riconquista). '
+            'Second Ball xG include i tiri entro 10 s da una seconda palla recuperata entro 5 s da una respinta o un duello aereo vinto. '
+            'Il trattino indica un denominatore assente.</small></details>')
+    for name,l in sides:
+        individuals=players(l,False)
+        detail=[[e(r['name']),*[fmt(r[k]) for k in SIX]] for _,r in individuals.iterrows()]
+        note += ('<details><summary>'+e(name)+' · totali individuali</summary>'
+                 +table(['Giocatore','xG Buildup','xT Received','xG / 100 corner','First Contact %','Partecipazione ai contropiedi %','Second Ball xG'],detail)
+                 +'<small>La quota individuale usa i contropiedi della squadra nelle gare disputate dal giocatore.</small></details>')
+    return panel('Costruzione, piazzati e transizioni','Medie per gara e rapporti sul periodo' if average else 'Totali e rapporti',
+                 table(['Indicatore',*[e(name) for name,_ in sides]],rows)+note)
 
 
 def tactical(values,ref,caption,own='Squadra'):

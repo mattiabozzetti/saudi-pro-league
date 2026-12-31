@@ -2204,9 +2204,10 @@ def roster(l, minimum=270):
         ),
         'Finalizzazione su piazzato': 'xg_set xg_corner xg_fk xg_direct_fk xg_indirect_fk xg_fk_second xg_throw_in',
         'Catene e contropiede': 'xg_chain xt_chain xg_fast xg_chain_fast xt_chain_fast',
+        'Costruzione, piazzati e transizioni': 'buildup recv_xt corner100 first_pct break_pct second_xg',
         'Creatività': (
             'assists xa keypasses xa_cross '
-            'xt_positive carry_plus takeons buildup'
+            'xt_positive carry_plus takeons'
         ),
         'Passaggi': (
             'passes accuracy long_share cross_pct '
@@ -2341,7 +2342,7 @@ def complete(
     sections = [
         (
             'Rendimento',
-            comparison(
+            ui.six_panel([(team,club)],average)+comparison(
                 g,
                 t,
                 d,

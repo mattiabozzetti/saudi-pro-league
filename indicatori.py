@@ -43,15 +43,20 @@ xt_chain|xT Chain positivo|Somma xT positivo dei possessi partecipati, una volta
 xg_fast|xG in contropiede|Contesto fastbreak del modello
 xg_chain_fast|xG Chain in contropiede|xG senza rigori nelle sequenze partecipate entro 12 s da recupero, intercetto o contrasto riuscito, fino al prossimo recupero o fine possesso
 xt_chain_fast|xT Chain in contropiede|xT positivo nella stessa finestra di 12 s da riconquista, anche senza tiro
+#Costruzione, piazzati e transizioni
+buildup|xG Buildup|xG su azione ai partecipanti precedenti, una volta per tiro, esclusi assistente e tiratore
+recv_xt|xT Received|xT positivo dei passaggi su azione con ricezione stimata entro 8 s e 12 m
+corner100|xG per 100 corner|xG prodotti entro 30 s nello stesso possesso per 100 corner battuti dal giocatore|corner_created corners 100
+first_pct|First Contact %|Corner battuti in area con primo contatto della propria squadra tra quelli con contatto identificato entro 8 s|contact_won contact_known 100
+break_pct|Partecipazione ai contropiedi %|Quota delle transizioni della squadra nelle gare disputate a cui partecipa il giocatore. Tiro o xT positivo entro 12 s dalla riconquista|breaks_in breaks_team 100
+second_xg|Second Ball xG|xG dei propri tiri nello stesso possesso entro 10 s da un recupero entro 5 s da una respinta o duello aereo vinto
 #Creazione
 xa|xA su tiro|xG del tiro su azione collegato all’ultimo passaggio entro 10 s e 12 m
 keypasses|Passaggi chiave|Passaggi che producono xA su tiro
 assists|Assist su azione stimati|Passaggi chiave seguiti da gol secondo la regola xA
 xa_cross|xA da cross|Quota di xA da cross
-buildup|xG Buildup|xG ai partecipanti precedenti nella sequenza, una volta per tiro, esclusi assistente e tiratore
 contributions|Azioni di Buildup|Eventi accreditati di xG Buildup
 received|Ricezioni stimate|Primo contatto di un compagno entro 8 s e 12 m dall’arrivo, su azione
-recv_xt|xT+ ricevuto|Incremento positivo dei passaggi con ricezione attribuita
 recv_final|Ricezioni ultimo terzo|Arrivo del passaggio ricevuto nel terzo offensivo
 recv_box|Ricezioni in area|Arrivo del passaggio ricevuto in area
 #Passaggi
@@ -180,6 +185,10 @@ for line in SPEC.strip().splitlines():
         RATES[key]=a,b,int(n)
 GK=FAMILIES['Portieri']
 SUMS=[k for k in LABELS if k not in RATES]
+
+
+INPUTS=sorted({v for a,b,_ in RATES.values() for v in (a,b)}-set(SUMS))
+SIX=FAMILIES['Costruzione, piazzati e transizioni']
 
 
 def catalog():

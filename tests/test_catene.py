@@ -25,3 +25,23 @@ class Catene(unittest.TestCase):
         self.assertIn('Centro porta · 3',svg)
         self.assertIn('Primo palo · 0',svg)
         self.assertIn('<svg',svg)
+
+    def test_corner_transizione_seconda_palla(self):
+        from catene import six_inputs
+        from analytics import team_six
+        def event(t, pid, kind, value=0, dead='',team=1):
+            return dict(match_id=1,period_id=1,team_id=team,player_id=pid,minute=0,second=t,
+                        type_id=kind,outcome=1,dead=dead,shot=kind==13,own=False,context='',
+                        xg=value if kind==13 else 0,xplus=value if kind==1 else 0,end_x=93,end_y=50)
+        field=pd.DataFrame([event(0,1,1,dead='Corner'),event(2,2,13,.4),
+                            event(7,3,12,team=2),event(10,1,49),event(14,2,13,.2),
+                            event(20,1,1,dead='Corner'),event(21,3,12,team=2),
+                            event(27,1,49),event(30,2,13,.1)])
+        people=field[field.team_id==1][KEY].drop_duplicates().assign(corners=[2,0],buildup=0,recv_xt=0)
+        out=six_inputs(people,field)
+        totals=team_six(out)
+        self.assertAlmostEqual(totals.corner100,20,places=4)
+        self.assertEqual(totals.first_pct,50)
+        self.assertEqual(totals.break_pct,100)
+        self.assertEqual(totals.breaks_team,2)
+        self.assertAlmostEqual(totals.second_xg,.2)

@@ -82,7 +82,7 @@ def club(t,team,l,shots,season):
     if view=='Rendimento':
         basis=b.selectbox('Indicatori in alto',['Totali','Medie per gara'],key='club_basis')
         out=ui.squad(t,team,players(roster,False),shots,short=True,average=basis=='Medie per gara')
-        return out+c.comparison(g,t,d,tid),view+' · '+basis,d
+        return out+ui.six_panel([(team,roster)],average=basis=='Medie per gara')+c.comparison(g,t,d,tid),view+' · '+basis,d
     if view=='Moduli e reti':
         shape=b.selectbox('Assetto iniziale',['Tutti']+sorted(g.shape_start.dropna().unique()))
         gg=g if shape=='Tutti' else g[g.shape_start==shape]
@@ -175,7 +175,7 @@ def match(g,roster,shots,season,*,view=None,events=None,show_score=True):
         rows=[[ui.TEAM_LABELS[k],ui.fmt(h[k]),ui.fmt(a[k])] for k in ['shots','sot','xg','xg_npxg','psxg','xt_positive','xt_net','vaep','ppda','bdp']]
         shots=ui.with_fixtures(shots,g)
         maps='<div class="match-pair">'+''.join(ui.panel(r.team,ui.shot_summary(shots[shots.team_id==r.team_id]),ui.pitch(shots[shots.team_id==r.team_id])) for r in (h,a))+'</div>'
-        return heading+c.races(d,teams)+maps+ui.panel('Confronto','Gara completa',ui.table(['Metrica',ui.e(h.team),ui.e(a.team)],rows)),view
+        return heading+c.races(d,teams)+maps+ui.six_panel([(name,roster[roster.team_id.eq(i)]) for i,name in teams])+ui.panel('Confronto','Gara completa',ui.table(['Metrica',ui.e(h.team),ui.e(a.team)],rows)),view
     if view=='Indicatori tattici':return heading+ui.tactical(h,a,a.team,own=h.team),view
     if view=='Formazioni e valori':
         panels=[]

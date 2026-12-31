@@ -9,7 +9,7 @@ DATA = ROOT/'data'
 META = json.loads((DATA/'metriche.json').read_text())
 GROUPS = ['Possesso e progressione','Minaccia e creazione','Difesa e pressione','Transizioni e piazzati']
 from catene import CHAINS
-from indicatori import LABELS, FAMILIES, RATES, SUMS, GK
+from indicatori import LABELS, FAMILIES, RATES, SUMS, GK, INPUTS, SIX
 ALL = 'Tutta la lega'
 ROLE = 'Pari ruolo'
 TEAM_LABELS = dict(zip(META['labels'],[
@@ -65,8 +65,28 @@ CLUB_LABELS = {
     'style_progress':'Progressivi V9 %', 'style_long':'Lanci lunghi V9 %',
     'losses':'Perdite di possesso', 'regain8':'Riconquiste entro 8 s',
     'second_ball_wins':'Seconde palle vinte',
+    'break_pct':'Contropiedi con almeno due giocatori %',
     'saves':'Parate', 'xt9_positive':'xT positivo V9',
 }
+
+
+def team_inputs(l):
+    # Il denominatore delle transizioni si ripete per ciascun giocatore della gara.
+    g = l.groupby(['match_id','team_id'])
+    sums = g[['buildup','recv_xt','corners','second_xg','contact_known','contact_won','corner_created']].sum()
+    return sums.join(g[['breaks_team','breaks_shared']].max().rename(columns={'breaks_shared':'breaks_in'}))
+
+
+def team_six(l, average=False):
+    games = team_inputs(l)
+    data = games.sum()
+    for k in SIX:
+        if k in RATES:
+            a,b,n = RATES[k]
+            data[k] = data[a]*n/data[b] if data[b] else np.nan
+        elif average and len(games):
+            data[k] /= len(games)
+    return data
 
 
 def club_metrics(t, l):
@@ -84,6 +104,8 @@ def club_metrics(t, l):
     if missing:
         detail = l.groupby(keys)[missing].sum(min_count=1)
         games = games.join(detail, on=keys, validate='1:1')
+    inputs = team_inputs(l)
+    games = games.drop(columns=inputs.columns,errors='ignore').join(inputs,on=keys,validate='1:1')
     rates = {k:factor*games[a]/games[b].where(games[b]>0)
              for k,(a,b,factor) in RATES.items() if a in games and b in games}
     games = games.assign(**rates)
@@ -121,7 +143,7 @@ def players(l,per90=True):
     # Una sola osservazione per ID anche dopo trasferimenti o cambi di nome.
     l=keeper_values(l)
     g = l.groupby('player_id',sort=False)
-    m = g[SUMS].sum().copy()
+    m = g[SUMS+INPUTS].sum().copy()
     m['minutes'] = g.minutes_played.sum()
     m['games'] = g.size()
     m['starts'] = g.is_starter.sum()
@@ -131,6 +153,7 @@ def players(l,per90=True):
     roles = roles.sort_values('minutes_played').drop_duplicates('player_id',keep='last')
     m['role'] = roles.set_index('player_id').role.reindex(m.index).fillna('N.d.')
     rates={k:n*m[a]/m[b].where(m[b]>0) for k,(a,b,n) in RATES.items()}
+    m=m.drop(columns=INPUTS)
     if per90:
         m = pd.concat([m[SUMS].mul(90/m.minutes,axis=0),m.drop(columns=SUMS)],axis=1)
     m=pd.concat([m,pd.DataFrame(rates,index=m.index)],axis=1)
