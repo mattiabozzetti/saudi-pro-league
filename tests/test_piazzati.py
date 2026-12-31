@@ -29,8 +29,8 @@ class Piazzati(unittest.TestCase):
         self.assertIn('0,50 xA',analysis(a)[0])
         self.assertEqual(a.piece.iloc[1]['shooters'], {3})
         self.assertNotIn(2,a.piece.iloc[1]['shooters'])
-        html=analysis(a.assign(ok=True,y=[99,1,1,1]),corners=True)[1]
-        self.assertEqual(html.count('class="viz corner-field"'),6)
+        html=analysis(a.assign(ok=True,xt=0,y=[99,1,1,1]),split="Corner")[1]
+        self.assertEqual(html.count('aria-label="Campo da sinistra a destra"'),6)
         self.assertEqual(html.count('Sinistra · 1 battuta ·'),3)
         self.assertEqual(html.count('Destra · 3 battute ·'),3)
         self.assertEqual(html.count('class="piece-tip"'),4)
@@ -44,3 +44,16 @@ class Piazzati(unittest.TestCase):
         self.assertIn('Rossi · 32′05 · 0,230 xG · A – B',html)
         self.assertIn('class="piece-tip"',html)
         self.assertIn('viewBox="0 0 560 407"',html)
+
+    def test_free_kick_lanes(self):
+        from piazzati import split_balls, side_fields
+        a=pd.DataFrame(dict(y=[0,100/3,50,200/3,100],x=60,end_x=92,end_y=47,
+                            piece=[dict(shots=[],physical='Secondo palo',zone='Primo palo')]*5,
+                            minute=10,second=5,match_id=1,ok=True,xt=.01,fixture='A-B',player_name='Rossi'))
+        parts=split_balls(a,'Punizione')
+        self.assertEqual([list(g.index) for _,g in parts],[[4],[1,2,3],[0]])
+        html=side_fields(a,'Punizione')
+        self.assertEqual(html.count('aria-label="Campo da sinistra a destra"'),9)
+        self.assertEqual(html.count('class="piece-tip"'),5)
+        self.assertEqual(html.count('Centro · 3 battute'),3)
+        self.assertIn('Direzione di gioco',html)

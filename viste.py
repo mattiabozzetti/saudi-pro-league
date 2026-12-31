@@ -154,9 +154,9 @@ def paired_maps(sides,roster,view,filters=None):
     peaks=[max((abs(x[1]).max() for x in pair if x is not None),default=0) for pair in zip(*densities,strict=True)]
     out='<div class="paired">'
     for pair in zip(*rendered,strict=True):
-        if pair[0][0]=='Corner':
+        if pair[0][0] in ('Corner','Punizione','Punizione diretta'):
             for i,(_,hint,body) in enumerate(pair):
-                out+=f'<div class="corner-team">{ui.panel("Corner · "+sides[i][1],hint,body)}</div>'
+                out+=f'<div class="corner-team">{ui.panel(pair[0][0]+" · "+sides[i][1],hint,body)}</div>'
             continue
         out+=f'<div class="match-label">{ui.e(pair[0][0])}</div>'
         for i,(_,hint,body) in enumerate(pair):

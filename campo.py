@@ -1776,8 +1776,8 @@ def deadballs(z, *, layout=grid, make=panel, heat=heat):
         direct = k in piazzati.DIRECT.values()
         if layout is grid and a.empty:
             continue
-        if k=='Corner':
-            hint,body=piazzati.analysis(a,corners=True)
+        if k in ('Corner','Punizione','Punizione diretta'):
+            hint,body=piazzati.analysis(a,direct=direct,split=k)
             result.append(make(k,hint,body))
             continue
         if direct:

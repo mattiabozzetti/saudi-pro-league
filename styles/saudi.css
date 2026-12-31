@@ -197,3 +197,5 @@
 .spl .corner-pair .piece-list .scroll{max-height:350px}
 @media(max-width:700px){.spl .corner-pair{display:flex;overflow-x:auto;scroll-snap-type:x mandatory}.spl .corner-pair>div{flex:0 0 92%;scroll-snap-align:start}}
 @media print{.spl .corner-pair .piece-list .scroll{max-height:none}}
+.spl .corner-pair.lanes-3{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+@media screen and (max-width:1100px){.spl .corner-pair.lanes-3{display:flex;overflow-x:auto;scroll-snap-type:x mandatory}.spl .lanes-3>div{flex:0 0 min(86%,445px);scroll-snap-align:start}}

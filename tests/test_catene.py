@@ -23,7 +23,7 @@ class Catene(unittest.TestCase):
     def test_campo(self):
         svg=distribution([{'zone':'Centro · area piccola'}]*3)
         self.assertIn('Centro · area piccola · 3',svg)
-        self.assertIn('Primo palo · 0',svg)
+        self.assertIn('Palo sinistro · 0',svg)
         self.assertIn('<svg',svg)
 
     def test_corner_transizione_seconda_palla(self):
