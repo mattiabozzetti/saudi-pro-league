@@ -212,3 +212,13 @@
 .spl .corner-rate i{display:block;height:100%;border-radius:4px;background:var(--teal)}
 .spl .corner-summary{break-inside:avoid}
 @media(max-width:850px){.spl .corner-numbers>div,.spl .corner-rate{padding:7px;font-size:12px}.spl .overview-pair{gap:12px}}
+.spl .zone-report{margin:14px 0 18px;min-width:0}
+.spl .zone-report small{display:block;max-width:105ch;margin:5px 0 10px}
+.spl .zone-detail{margin:8px 0 12px}
+.spl .zone-detail :is(th,td){padding:7px 5px;font-size:13px;font-variant-numeric:tabular-nums}
+.spl .zone-detail :is(th,td):first-child{position:sticky;left:0;background:#f4f9fb;z-index:1}
+.spl .zone-detail :is(th,td):is(:nth-child(6),:nth-child(8),:nth-child(12),:nth-child(13)){color:#09668f;font-weight:600;background:#f2f9fc}
+.spl .zone-detail tbody tr:last-child td{border-top:2px solid #98bdcd;font-weight:600;background:#e7f3f8}
+.spl .zone-detail tbody tr:hover td{background:#e5f4fb}
+.spl .lanes-3 .corner-numbers>div{padding:9px 7px;font-size:13px}
+@media print{.spl .zone-detail :is(th,td){font-size:9px!important;padding:4px 2px}}

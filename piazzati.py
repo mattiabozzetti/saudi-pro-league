@@ -122,7 +122,62 @@ def arrival_cell(x,y):
     return 10+min(2,int(lateral*3/68))
 
 
-def arrival_pitch(counts,peak,side):
+CELL_NAMES = ['Fascia SX','Area laterale SX','Area laterale DX','Fascia DX',
+              'Area piccola SX','Area piccola centro','Area piccola DX',
+              'Dietro area piccola SX','Dietro area piccola centro','Dietro area piccola DX',
+              'Fuori area SX','Fuori area centro','Fuori area DX','Metà difensiva','Coordinate assenti']
+CELL_ORDER = [0,1,4,5,6,7,8,9,2,3,10,11,12,13,14]
+
+
+def destination(r):
+    cell = arrival_cell(r.end_x,r.end_y)
+    if cell is not None:
+        return cell
+    return 13 if 0<=r.end_x<50 and 0<=r.end_y<=100 else 14
+
+
+def production(plays):
+    shots = [s for p in plays for s in p['shots']]
+    second = [p['shots'][0] for p in plays if p['shots'] and p['touches']==1]
+    return (len(plays),len(shots),sum(p['goal'] for p in plays),
+            sum(s[2] for s in shots),sum(s[2] for s in shots if s[1]),
+            sum(p['touches']>0 for p in plays),
+            sum(bool(p['shots']) and not p['touches'] for p in plays),
+            len(second),sum(s[2] for s in second),sum(s[2] for s in second if s[1]),
+            sum(bool(p['shots']) and p['touches']>=2 for p in plays))
+
+
+def zone_table(g):
+    grouped=defaultdict(list)
+    for r in g.itertuples():
+        grouped[destination(r)].append(r.piece)
+    totals=production(g.piece.tolist())
+    def share(value,base):
+        return fmt(100*value/base,1)+'%' if base else '—'
+    def row(name,values):
+        n,shots,goals,xg,xa,touched,first,second,g2,a2,later=values
+        return [name,n,share(n,totals[0]),shots,goals,fmt(xg),share(xg,totals[3]),
+                fmt(xa),share(xa,totals[4]),touched,first,second,fmt(g2),fmt(a2),later]
+    rows=[row(CELL_NAMES[i],production(grouped[i])) for i in CELL_ORDER if i<13 or i in grouped]
+    rows.append(row('Totale',totals))
+    return '<div class="zone-detail">'+table(
+        ['Primo arrivo','N','Quota','Tiri','Gol','xG','% xG','xA','% xA','2° tocco',
+         'Tiro immed.','Tiro al 2°','xG al 2°','xA al 2°','Tiro al 3°+'],rows)+'</div>'
+
+
+def zone_report(a,kind):
+    out=('<div class="zone-report"><b>Produzione per zona di arrivo</b>'
+         '<small>SX e DX come sulla mappa. Le quote sono calcolate sul totale della singola tabella. '
+         'Il 2° tocco indica un’azione intermedia registrata, anche senza tiro. '
+         'Per il tiro al 2° e i relativi xG e xA conta solo la prima conclusione dopo una sola azione intermedia. '
+         'I totali comprendono anche le ribattute.</small>'+zone_table(a))
+    for side,g in split_balls(a,kind):
+        if len(g):
+            out+=f'<details><summary>{side} · {len(g)} battute per zona</summary>'+zone_table(g)+'</details>'
+    return out+'</div>'
+
+
+def arrival_pitch(counts,peak,side,kind):
     tiles,values='',''
     for i,(l,r,t,b) in enumerate(CELLS):
         n,shots=counts[i]
@@ -130,18 +185,21 @@ def arrival_pitch(counts,peak,side):
         opacity=.1+.58*n/peak if n else 0
         tiles+=f'<rect x="{l*10}" y="{t*10}" width="{(r-l)*10}" height="{(b-t)*10}" fill="#299ed1" fill-opacity="{opacity:.3f}" stroke="#94b7c8" stroke-width="1.5"/>'
         ink='#123950' if n else '#8199a7'
-        values+=(f'<g fill="{ink}"><title>{n} corner · {shots} con tiro</title>'
+        values+=(f'<g fill="{ink}"><title>{CELL_NAMES[i]} · {n} battute · {shots} con tiro</title>'
                  f'<text x="{x}" y="{y-1}" font-size="26" font-weight="700">{n}</text>'
                  f'<text x="{x}" y="{y+20}" font-size="18">{shots}</text></g>')
     flag=0 if side=='Sinistra' else 680
-    return (f'<svg class="viz corner-half" role="img" aria-label="Arrivi dei corner da {side.lower()}" viewBox="-8 -27 696 561" text-anchor="middle">'
+    mark=f'<circle cx="{flag}" cy="0" r="7" fill="#057cae"/>' if kind=='Corner' else ''
+    return (f'<svg class="viz corner-half" role="img" aria-label="Arrivi · {kind} · {side}" viewBox="-8 -27 696 561" text-anchor="middle">'
             '<rect x="0" y="0" width="680" height="525" fill="#f3f8fa"/>'+tiles+
             '<path d="M0 0H680V525H0ZM138.4 0V165H541.6V0M248.4 0V55H431.6V0M267 165A91.5 91.5 0 0 0 413 165M248.5 525A91.5 91.5 0 0 1 431.5 525" stroke="#799fb0" stroke-width="3" fill="none"/>'
             '<path d="M303.4 0V-21H376.6V0" fill="none" stroke="#154562" stroke-width="4"/>'
-            f'<circle cx="{flag}" cy="0" r="7" fill="#057cae"/>{values}</svg>')
+            f'{mark}{values}</svg>')
 
 
-def corner_overview(groups):
+def restart_overview(groups,kind):
+    noun='Corner' if kind=='Corner' else 'Punizioni'
+    title='Panoramica dei corner' if kind=='Corner' else 'Panoramica delle punizioni su passaggio'
     packed=[]
     for side,g in groups:
         counts=defaultdict(lambda:[0,0])
@@ -151,7 +209,7 @@ def corner_overview(groups):
             pair[1]+=bool(r.piece['shots'])
         packed.append((side,g,counts))
     peak=max([1]+[v[0] for _,_,c in packed for k,v in c.items() if k is not None])
-    out='<div class="corner-block"><b>Panoramica dei corner</b><div class="corner-pair overview-pair">'
+    out=f'<div class="corner-block"><b>{title}</b><div class="corner-pair overview-pair lanes-{len(groups)}">'
     for side,g,c in packed:
         n=len(g)
         inside=sum(c[i][0] for i in range(10) if i not in (0,3))
@@ -161,14 +219,15 @@ def corner_overview(groups):
         value=sum(s[2] for p in g.piece for s in p['shots'])
         def percent(v):
             return fmt(100*v/n,0)+'%' if n else '—'
-        out+=f'<div class="corner-summary"><strong>Corner da {side.lower()}</strong><div class="corner-numbers">'
-        for key,v,sub in [('Corner',n,''),('In area',inside,percent(inside)),('Tiri',shots,''),('xG',fmt(value),'')]:
+        origin='dal centro' if side=='Centro' else 'da '+side.lower()
+        out+=f'<div class="corner-summary"><strong>{noun} {origin}</strong><div class="corner-numbers">'
+        for key,v,sub in [('Battute',n,''),('In area',inside,percent(inside)),('Tiri',shots,''),('xG',fmt(value),'')]:
             out+=f'<div>{key}<span>{v}</span><small>{sub}</small></div>'
-        out+='</div><b>Punti di arrivo delle battute</b>'+arrival_pitch(c,peak,side)
-        out+='<div class="arrival-key">In ogni zona · <b>corner</b> sopra, corner che portano al tiro sotto</div>'
+        out+='</div><b>Punti di arrivo delle battute</b>'+arrival_pitch(c,peak,side,kind)
+        out+='<div class="arrival-key">In ogni zona · <b>battute</b> sopra, battute con tiro sotto</div>'
         if c[None][0]:
             out+=f'<small>Fuori mappa o senza coordinate · {c[None][0]}</small>'
-        for title,v in [('Corner che portano al tiro',with_shot),('Corner che portano al gol',goals)]:
+        for title,v in [('Con tiro',with_shot),('Con gol',goals)]:
             out+=(f'<div class="corner-rate">{title}<span>{v}/{n} · {percent(v)}</span>'
                   f'<div><i style="width:{100*v/max(1,n):.3f}%"></i></div></div>')
         out+='<details><summary>Battitori, riceventi e tipo di battuta</summary>'
@@ -184,21 +243,17 @@ def corner_overview(groups):
 
 def side_fields(a,kind):
     from campo import surface, arrows, density, draw_heat, xy, label, BLUE
-    from collections import Counter
     groups=split_balls(a,kind)
     direct=kind=='Punizione diretta'
     layers=[density(g,dest=True) for _,g in groups] if not direct else []
     heat_peak=max((layer[1].max() for layer in layers if layer is not None),default=1)
-    counts=[Counter(p['physical'] for p in g.piece) for _,g in groups]
-    peak=max([1]+[z[k] for z in counts for k in ZONES])
     out=''
-    if kind=='Corner':
-        out=corner_overview(groups)
-    else:
+    if kind!='Corner':
         out='<small>Zona di battuta · tre fasce di uguale larghezza, guardando verso la porta avversaria.</small>'
-    titles=['Punto di tiro · punizioni dirette'] if direct else ['Primo arrivo','Traiettorie · passa sulle frecce per i dettagli','Densità degli arrivi']
+    if not direct:
+        out+=restart_overview(groups,kind)+zone_report(a,kind)
+    titles=['Punto di tiro · punizioni dirette'] if direct else ['Traiettorie · passa sulle frecce per i dettagli','Densità degli arrivi']
     for mode,title in enumerate(titles):
-        if kind=='Corner' and mode==0:continue
         out+=f'<div class="corner-block"><b>{title}</b><div class="corner-pair lanes-{len(groups)}">'
         for i,(side,g) in enumerate(groups):
             value=sum(s[2] for p in g.piece for s in p['shots'])
@@ -210,8 +265,6 @@ def side_fields(a,kind):
                     dots+=f'<circle cx="{x}" cy="{y}" r="{5+12*r.xg}" fill="{BLUE}" stroke="white"><title>{e(r.player_name)} · {r.minute}′ · {e(r.fixture)} · {fmt(r.xg,3)} xG</title></circle>'
                 chart=surface(dots)
             elif mode==0:
-                chart=distribution(g.piece.tolist(),peak,side)
-            elif mode==1:
                 chart=arrows(g,complete=True) if len(g) else surface(label(280,192,'Nessuna battuta'))
             else:
                 chart=draw_heat(layers[i],heat_peak) if layers[i] is not None else surface(label(280,192,'Nessun arrivo'))
@@ -241,7 +294,7 @@ def analysis(a, direct=False, maps=None, split=None):
             if creator:
                 stats[creator][3] += value
             sequence.append(f'{e(shooter)} (+{int(seconds)}″ · {fmt(value)} xG · xA {e(creator) if creator else "—"})')
-        details.append([f'{e(r.fixture)} · {r.minute}′{int(r.second):02}',p['zone'],
+        details.append([f'{e(r.fixture)} · {r.minute}′{int(r.second):02}',CELL_NAMES[destination(r)] if split and not direct else p['zone'],
                         ' → '.join(sequence),n if shots else '—',fmt(xg),fmt(xa)])
     if not plays:
         return '0 battute','<small>Nessuna battuta nel periodo.</small>'
@@ -254,7 +307,7 @@ def analysis(a, direct=False, maps=None, split=None):
     if not direct:
         bins_table = table(['Tiro immediato','1 azione','2+ azioni','Senza tiro'],[bins])
         zones = []
-        for name in [*ZONES,'Fuori area','N.d.']:
+        for name in ([] if split else [*ZONES,'Fuori area','N.d.']):
             subset = [p for p in plays if p['zone']==name]
             if not subset and name=='N.d.':
                 continue
@@ -262,8 +315,8 @@ def analysis(a, direct=False, maps=None, split=None):
             zones.append([name,len(subset),fmt(100*len(subset)/len(plays),1)+'%',len(shots),fmt(sum(s[2] for s in shots))])
         summary = table(['Destinazione','N','Quota','Tiri','xG'],zones)
         if split:
-            caption='Entrambi i lati' if split=='Corner' else 'Tutte le fasce'
-            body = (side_fields(a,split)+'<div class="corner-pair"><div><b>'+caption+'</b>'+summary+
+            caption='Sequenze fino al primo tiro'
+            body = (side_fields(a,split)+'<div class="corner-pair"><div><b>'+caption+'</b>'+
                     bins_table+'</div><div><b>Contributi</b>'+people+'</div></div>')
         elif maps:
             paths, density_map, sides = maps
@@ -278,7 +331,8 @@ def analysis(a, direct=False, maps=None, split=None):
             body = distribution(plays)+summary+bins_table+people
     body += '<details><summary>Metodo e zone</summary><small>xG da battute = xG generati dal battitore, già inclusi nei tiri. '
     if not direct:
-        body += ('Primo arrivo anche su battuta fallita, campi orientati verso destra. Nel riepilogo primo e secondo palo sono relativi al lato di battuta. Centro entro 2 m dall’asse. Area piccola fino a 5,5 m dalla linea di porta, dietro da 5,5 a 16,5 m. Pali fino a 10 m dall’asse. Entro 30 s nello stesso possesso. Prima del primo tiro si contano gli eventi intermedi registrati, '
+        body += ('La mappa mostra il primo arrivo anche su battuta fallita. La metà difensiva è conteggiata separatamente. '
+                 'Entro 30 s nello stesso possesso. Prima del primo tiro si contano gli eventi intermedi registrati, '
                  'esclusa la battuta. I singoli tocchi fisici non sono osservabili. xA stimati = xG del tiro dopo un passaggio riuscito di un compagno entro 10 s e 12 m dal punto di arrivo.')
     body += '</small></details><details><summary>Dettaglio delle battute</summary>'
     return hint,body+table(['Partita','Zona','Sequenza fino al tiro e conclusioni','Azioni','xG','xA'],details,left=(0,1,2))+'</details>'
