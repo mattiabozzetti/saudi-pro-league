@@ -27,6 +27,13 @@ class Piazzati(unittest.TestCase):
         self.assertEqual([p['touches'] for p in a.piece],[0,1,0,0])
         self.assertEqual(a.piece.iloc[1]['shots'][0][1],'2')
         self.assertIn('0,50 xA',analysis(a)[0])
+        self.assertEqual(a.piece.iloc[1]['shooters'], {3})
+        self.assertNotIn(2,a.piece.iloc[1]['shooters'])
+        html=analysis(a.assign(ok=True,y=[99,1,1,1]),corners=True)[1]
+        self.assertEqual(html.count('class="viz corner-field"'),6)
+        self.assertEqual(html.count('Sinistra · 1 battuta ·'),3)
+        self.assertEqual(html.count('Destra · 3 battute ·'),3)
+        self.assertEqual(html.count('class="piece-tip"'),4)
 
     def test_arrow_detail(self):
         from campo import arrows

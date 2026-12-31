@@ -34,7 +34,7 @@ def annotate(d):
         direct = r.shot and not r.own and r.context in DIRECT
         if r.dead or direct:
             play = dict(kind=r.dead or DIRECT[r.context], zone='Tiro diretto' if direct else zone(r.y,r.end_x,r.end_y),
-                        shots=[], touches=0, actions=[], people={r.player_id})
+                        shooters=set(), shots=[], touches=0, actions=[], people={r.player_id})
             plays[r.Index] = play
             owner, start, previous, last = key, t, t, None
         if play is None:
@@ -50,6 +50,7 @@ def annotate(d):
                         and hypot((last.end_x-r.x)*1.05,(last.end_y-r.y)*.68) <= 12):
                     creator = last.player_name
                     play['people'].add(last.player_id)
+                play['shooters'].add(r.player_id)
                 play['shots'].append((r.player_name,creator,r.xg if isfinite(r.xg) else 0,t-start))
                 play['people'].add(r.player_id)
             last = None
@@ -94,7 +95,82 @@ def distribution(plays):
             f'<text x="452" y="266" fill="#285568" font-size="15">N.d. · {counts["N.d."]}</text></svg>')
 
 
-def analysis(a, direct=False, maps=None):
+def corner_fields(a):
+    """Stesso campo, scala e orientamento per ciascuna coppia di grafici."""
+    from math import atan2, degrees
+    from collections import Counter
+    groups = [a[a.y.ge(50)],a[a.y.lt(50)]]
+    zones = [Counter(p['zone'] for p in g.piece) for g in groups]
+    peak = max([1]+[z[k] for z in zones for k in ZONES])
+    depth = max([272]+[(100-x)*12.6+16 for x in a.end_x if 0<=x<=100])
+    bottom = int(depth+44)
+    def point(x,y):
+        return 420+(50-y)*8.16,44+(100-x)*12.6
+    def cells(g):
+        return Counter((int((x-12)//48),int((y-44)//48))
+            for r in g.itertuples() if 0<=r.end_x<=100 and 0<=r.end_y<=100
+            for x,y in [point(r.end_x,r.end_y)])
+    bins = [cells(g) for g in groups]
+    hot = max([1]+[v for c in bins for v in c.values()])
+    def draw(i,mode):
+        g = groups[i]
+        side = 'sinistra' if i==0 else 'destra'
+        bg,fg = '', ''
+        if mode==0:
+            bounds = [178,300,396,444,540,662]
+            for j,(key,label) in enumerate(zip(ZONES,['Prima','1° palo','Piccola','Dietro','2° palo','Oltre'])):
+                col = j if j<3 else j-1
+                if i: col=4-col
+                x,end = bounds[col:col+2]
+                y,h,ty = {2:(44,66,85),3:(110,132,215)}.get(j,(44,198,161))
+                n=zones[i][key]
+                bg+=f'<rect x="{x}" y="{y}" width="{end-x}" height="{h}" fill="#087ba2" fill-opacity="{.06+.62*n/peak}" stroke="white"/>'
+                ink='#fff' if n/peak>.7 else '#16374b'
+                fg+=f'<g fill="{ink}"><title>{key} · {n}</title><text x="{(x+end)/2}" y="{ty}" font-size="29" font-weight="700">{n}</text></g>'
+                if j not in (2,3):
+                    fg+=f'<text x="{(x+end)/2}" y="133" font-size="23" fill="{ink}">{label}</text>'
+            fg+=('<text x="420" y="30" font-size="22">Piccola</text><text x="420" y="270" font-size="22">Dietro</text>'
+                 f'<text x="420" y="{bottom+35}" font-size="21">Fuori area · {zones[i]["Fuori area"]}　 N.d. · {zones[i]["N.d."]}</text>')
+        elif mode==1:
+            for r in g.dropna(subset=['x','y','end_x','end_y']).itertuples():
+                x,y=point(r.x,r.y)
+                u,v=point(r.end_x,r.end_y)
+                angle=degrees(atan2(v-y,u-x))
+                color='#057cae' if r.ok else '#bb5040'
+                dash='' if r.ok else 'stroke-dasharray="6 4"'
+                who=f'{e(r.player_name)} · {r.minute}′{int(r.second):02} · {fmt(sum(s[2] for s in r.piece["shots"]),3)} xG'
+                game=f'{e(r.fixture)} · {e(r.piece["zone"])}'
+                path=f'M{x:.1f} {y:.1f}L{u:.1f} {v:.1f}'
+                fg+=(f'<g class="piece-arrow" tabindex="0" aria-label="{who} · {game}" fill="{color}">'
+                     f'<title>{who} · {game}</title><path d="{path}" stroke="transparent" stroke-width="9"/>'
+                     f'<path d="{path}" stroke="{color}" stroke-width="2.4" {dash}/>'
+                     f'<path d="M0 0L-13 -5L-13 5Z" transform="translate({u} {v}) rotate({angle})"/>'
+                     f'<g class="piece-tip" pointer-events="none" fill="white"><rect x="4" y="{bottom}" width="832" height="70" rx="8" fill="#16374b"/>'
+                     f'<text x="420" y="{bottom+27}" font-size="23">{who}</text><text x="420" y="{bottom+55}" font-size="18">{game}</text></g></g>')
+        else:
+            for (col,row),n in bins[i].items():
+                x,y=12+48*col,44+48*row
+                bg+=f'<rect x="{x}" y="{y}" width="48" height="48" fill="#057cae" fill-opacity="{.14+.7*n/hot}"/>'
+                ink='#fff' if n/hot>.55 else '#16374b'
+                fg+=f'<text x="{x+24}" y="{y+31}" font-size="22" fill="{ink}">{n}</text>'
+        return (f'<svg class="viz corner-field" viewBox="0 0 840 {bottom+72}" text-anchor="middle" role="img" aria-label="Corner da {side}">'
+                f'<rect width="840" height="{bottom+72}" rx="10" fill="#f1f7f6"/>{bg}'
+                '<path d="M376 44V8H464V44" stroke="#286582" fill="white" stroke-width="3"/>'
+                f'<path d="M12 {bottom}V44H828V{bottom}M178 44V242H662V44M310 44V110H530V44M332 242A110 110 0 0 0 508 242" stroke="#779ba5" stroke-width="2" fill="none"/>'
+                f'<circle cx="420" cy="176" r="3" fill="#285568"/><circle cx="{828 if i else 12}" cy="44" r="7" fill="#057cae"/>{fg}</svg>')
+    out=''
+    for mode,title in enumerate(['Primo arrivo','Traiettorie · passa sulle frecce per i dettagli','Densità degli arrivi · battute per zona']):
+        out+=f'<div class="corner-block"><b>{title}</b><div class="corner-pair">'
+        for i,g in enumerate(groups):
+            side='Sinistra' if not i else 'Destra'
+            value=sum(s[2] for p in g.piece for s in p['shots'])
+            word='battuta' if len(g)==1 else 'battute'
+            out+=f'<div><strong>{side} · {len(g)} {word} · {fmt(value)} xG</strong>'+draw(i,mode)+'</div>'
+        out+='</div></div>'
+    return out
+
+
+def analysis(a, direct=False, maps=None, corners=False):
     plays = a.piece.tolist()
     stats = defaultdict(lambda:[0,0,0.,0.,0.])
     details = []
@@ -135,7 +211,10 @@ def analysis(a, direct=False, maps=None):
             shots = [s for p in subset for s in p['shots']]
             zones.append([name,len(subset),fmt(100*len(subset)/len(plays),1)+'%',len(shots),fmt(sum(s[2] for s in shots))])
         summary = table(['Destinazione','N','Quota','Tiri','xG'],zones)
-        if maps:
+        if corners:
+            body = (corner_fields(a)+'<div class="corner-pair"><div><b>Entrambi i lati</b>'+summary+
+                    bins_table+'</div><div><b>Contributi</b>'+people+'</div></div>')
+        elif maps:
             paths, density_map, sides = maps
             def section(title,chart,aside):
                 return (f'<div class="piece-section"><div><b>{title}</b>{chart}</div>'

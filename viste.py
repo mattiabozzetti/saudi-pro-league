@@ -154,6 +154,10 @@ def paired_maps(sides,roster,view,filters=None):
     peaks=[max((abs(x[1]).max() for x in pair if x is not None),default=0) for pair in zip(*densities,strict=True)]
     out='<div class="paired">'
     for pair in zip(*rendered,strict=True):
+        if pair[0][0]=='Corner':
+            for i,(_,hint,body) in enumerate(pair):
+                out+=f'<div class="corner-team">{ui.panel("Corner · "+sides[i][1],hint,body)}</div>'
+            continue
         out+=f'<div class="match-label">{ui.e(pair[0][0])}</div>'
         for i,(_,hint,body) in enumerate(pair):
             for j,limit in enumerate(peaks):
@@ -240,11 +244,17 @@ def player(p,pc,pid,n,scope,minimum,unit,other,season,t,l,full_roster=None,*,vie
     roster=l if full_roster is None else full_roster
     d=c.read_field(season,ids,roster)
     z=d[d.player_id==pid]
-    if view=='Piazzati':
-        starts=d[d.piece.notna()]
-        z=starts[starts.piece.map(lambda play: pid in play['people']).astype(bool)]
-        intro_note='<small>Sequenze battute, rifinite o concluse dal giocatore. I contributi includono i compagni coinvolti.</small>'
     caption=view
+    if view=='Piazzati':
+        mode=st.selectbox('Ruolo sui piazzati',['Battuti dal giocatore','Conclusi dal giocatore','Tutte le partecipazioni'],key='piece_role')
+        starts=d[d.piece.notna()]
+        if mode=='Battuti dal giocatore':
+            z=starts[starts.player_id.eq(pid)]
+        else:
+            role='shooters' if mode=='Conclusi dal giocatore' else 'people'
+            z=starts[starts.piece.map(lambda play: pid in play[role]).astype(bool)]
+        caption+=' · '+mode
+        intro_note='<small>'+mode+' · I valori si riferiscono alle sequenze complete selezionate, inclusi i compagni.</small>'
     intro=ui.title(who['name'],f'{who.team} · {who.role} · {int(who.minutes)} minuti',view)
     if view=='Card portiere':
         body=intro+ui.panel('Rendimento in porta',unit+' · percentili tra portieri','')+c.keeper(d,pid,who,pc.loc[pid],unit)
