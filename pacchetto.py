@@ -4,7 +4,7 @@ from zipfile import ZipFile,ZIP_DEFLATED
 from indicatori import catalog
 
 ROOT=Path(__file__).resolve().parent
-FILES=['app.py','analytics.py','report.py','interattivo.py','esporta.py','campo.py','ranking.py','viste.py','indicatori.py',
+FILES=['app.py','analytics.py','report.py','interattivo.py','esporta.py','campo.py','piazzati.py','ranking.py','viste.py','indicatori.py',
        'pdf_report.py','packages.txt','requirements.txt','README.md','.gitignore']
 if __name__=='__main__':
     dest=ROOT/'report_generati'

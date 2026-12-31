@@ -97,14 +97,15 @@ def club(t,team,l,shots,season):
     if view=='Indicatori tattici':
         return ui.title(team,'Medie per gara nel periodo')+ui.tactical(g.mean(numeric_only=True),t.mean(numeric_only=True),'Lega'),view,d
     z,clock=filter_clock(z,'club')
+    if view=='Piazzati':
+        return ui.title(team,clock,caption)+c.deadballs(z),caption+' · '+clock,d
     if view=='Passaggi':
         charts,selection=pass_view(z,l,'club')
         caption+=' · '+selection
     else:
         charts=c.SECTIONS[view](z)
         target={'Valore e Buildup':('xplus','xT positivo'),'Dribbling e conduzioni':('dribble','Dribbling tentati'),
-                'Difesa':('defence','Interventi difensivi'),'Tiri e porta':('xg','xG'),'Transizioni':('high_loss','Perdite alte'),
-                'Piazzati':('restart','Riprese')}[view]
+                'Difesa':('defence','Interventi difensivi'),'Tiri e porta':('xg','xG'),'Transizioni':('high_loss','Perdite alte')}[view]
         if view=='Tiri e porta':
             charts+=ui.grid(ui.panel('xG','Primi 8',c.ranks(z,'xg')),ui.panel('npxG','Primi 8',c.ranks(z,'xg_npxg')))
             charts+=ui.panel('VAEP','Contributi netti del periodo',c.ranks(z,'vaep'))
@@ -239,6 +240,10 @@ def player(p,pc,pid,n,scope,minimum,unit,other,season,t,l,full_roster=None,*,vie
     roster=l if full_roster is None else full_roster
     d=c.read_field(season,ids,roster)
     z=d[d.player_id==pid]
+    if view=='Piazzati':
+        starts=d[d.piece.notna()]
+        z=starts[starts.piece.map(lambda play: pid in play['people']).astype(bool)]
+        intro_note='<small>Sequenze battute, rifinite o concluse dal giocatore. I contributi includono i compagni coinvolti.</small>'
     caption=view
     intro=ui.title(who['name'],f'{who.team} · {who.role} · {int(who.minutes)} minuti',view)
     if view=='Card portiere':
@@ -266,7 +271,7 @@ def player(p,pc,pid,n,scope,minimum,unit,other,season,t,l,full_roster=None,*,vie
     else:
         filt,clock=filter_clock(z,'player')
         caption+=' · '+clock
-        body=intro+c.SECTIONS[view](filt)
+        body=intro+(intro_note if view=='Piazzati' else '')+c.SECTIONS[view](filt)
     if other is not None and view in ['Mappe principali','Card portiere']:
         keys=GK if view=='Card portiere' else keys
         rows=[[ui.e(LABELS[k]),ui.fmt(p.loc[pid,k]),ui.fmt(pc.loc[pid,k],0),ui.fmt(p.loc[other,k]),ui.fmt(pc.loc[other,k],0)] for k in keys if k not in GK or is_gk]

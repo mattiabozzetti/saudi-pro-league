@@ -1,6 +1,7 @@
 """Visualizzazioni SVG autonome per Streamlit e per i report scaricati."""
 
 import math
+import piazzati
 
 import numpy as np
 import pandas as pd
@@ -120,7 +121,7 @@ def read_field(season, ids, l, path=None):
         ]
     )
 
-    return with_fixtures(d, fixtures)
+    return piazzati.annotate(with_fixtures(d, fixtures))
 
 
 # ============================================================
@@ -462,7 +463,7 @@ def marks(d, success='ok', c=BLUE):
 # FRECCE PASSAGGI E CONDUZIONI
 # ============================================================
 
-def arrows(d, carry=False, c=BLUE):
+def arrows(d, carry=False, c=BLUE, *, complete=False):
 
     cols = (
         ['cx', 'cy', 'x', 'y']
@@ -479,7 +480,7 @@ def arrows(d, carry=False, c=BLUE):
 
     limit = (
         max(850, len(z))
-        if z.match_id.nunique() == 1
+        if complete or z.match_id.nunique() == 1
         else 320
     )
 
@@ -1752,117 +1753,21 @@ def transition(z, *, layout=grid, make=panel, heat=heat):
 def deadballs(z, *, layout=grid, make=panel, heat=heat):
 
     result = []
-
-    for k in [
-        'Corner',
-        'Punizione',
-        'Rimessa',
-        'Rinvio'
-    ]:
-
-        a = z[z.dead.eq(k)]
-
-        in_box = (
-            a.end_x.ge(84.2857)
-            & (a.end_y - 50).abs().le(29.65)
-        )
-
-        info = (
-            f'{len(a)} battute · '
-            f'{in_box.sum()} in area · '
-            f'{int(a.restart_shots.sum())} tiri · '
-            f'{fmt(a.restart_xg.sum())} xG'
-        )
-
-        rows = []
-
-        for side, g in [
-            ('Sinistra', a[a.y >= 50]),
-            ('Destra', a[a.y < 50])
-        ]:
-
-            rows.append([
-                side,
-                len(g),
-                int(g.ok.sum()),
-                int(g.restart_shots.sum()),
-                fmt(g.restart_xg.sum())
-            ])
-
-        result.append(
-            make(
-                k,
-                info,
-                heat(a, dest=True)
-                + table(
-                    [
-                        'Lato',
-                        'N',
-                        'Riuscite',
-                        'Tiri',
-                        'xG'
-                    ],
-                    rows
-                )
-            )
-        )
-
-        takers = (
-            a.groupby('player_name')
-            .agg(
-                n=('type_id', 'size'),
-                tiri=('restart_shots', 'sum'),
-                valore=('restart_xg', 'sum')
-            )
-            .nlargest(5, 'n')
-        )
-
-        rows = []
-
-        for name, v in takers.iterrows():
-
-            rows.append([
-                e(name),
-                int(v.n),
-                int(v.tiri),
-                fmt(v.valore)
-            ])
-
-        takers_table = (
-            table(
-                [
-                    'Battitore',
-                    'N',
-                    'Tiri',
-                    'xG'
-                ],
-                rows
-            )
-            if rows
-            else ''
-        )
-
-        result.append(
-            make(
-                k + ' · traiettorie',
-                'Dalla battuta al primo arrivo',
-                arrows(a) + takers_table
-            )
-        )
-
-    note = (
-        '<small>Tiri e xG entro 30 secondi '
-        'nella sequenza della battuta. '
-        'Le punizioni dirette sono nella '
-        'mappa dei tiri.</small>'
-    )
-
-    output = layout(*result)
-
-    if layout is grid:
-        return output + note
-
-    return output
+    starts = z[z.piece.notna()]
+    kinds = starts.piece.map(lambda p: p['kind'])
+    for k in ['Corner','Punizione','Punizione diretta','Rigore','Rimessa','Rinvio','Inizio']:
+        a = starts[kinds.eq(k)]
+        direct = k in piazzati.DIRECT.values()
+        hint, body = piazzati.analysis(a, direct)
+        result.append(make(k + ' · contributi', hint, body))
+        if not direct:
+            result.append(make(k + ' · traiettorie', 'Dalla battuta al primo arrivo', arrows(a, complete=True)))
+            rows = [[side,len(g),int(g.ok.sum()),sum(len(p['shots']) for p in g.piece),
+                     fmt(sum(s[2] for p in g.piece for s in p['shots']))]
+                    for side,g in [('Sinistra',a[a.y>=50]),('Destra',a[a.y<50])]]
+            result.append(make(k + ' · arrivi','Per lato di battuta',
+                               heat(a,dest=True)+table(['Lato','N','Riuscite','Tiri','xG'],rows)))
+    return layout(*result)
 
 
 # ============================================================
