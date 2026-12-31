@@ -26,11 +26,23 @@ psxg|PSxG|Modello post tiro sui tiri in porta con coordinate valide, senza rigor
 xg_shot|xG per tiro|Qualità media delle conclusioni|xg shots 1
 np_quality|npxG per tiro|Qualità media esclusi i rigori|xg_npxg np_shots 1
 xg_op|xG su azione|Gioco aperto e contropiede
-xg_fast|xG in contropiede|Contesto fastbreak del modello
-xg_set|xG da piazzato|Corner, punizioni e rimesse, senza rigori
 finishing|Gol meno xG|Gol segnati meno xG
 sga|PSxG meno npxG|PSxG totale meno xG senza rigori
 sga_rate|SGA per npxG %|Differenza post tiro rapportata ai npxG|sga xg_npxg 100
+#Finalizzazione su piazzato
+xg_set|xG da piazzato|Corner, punizioni e rimesse, senza rigori
+xg_corner|xG da corner|Tiri in contesto corner
+xg_fk|xG da punizione|Somma delle punizioni dirette e indirette
+xg_direct_fk|xG da punizione diretta|Tiro diretto in porta da calcio di punizione
+xg_indirect_fk|xG da punizione indiretta|Tiri in contesto indirect_fk
+xg_fk_second|xG punizione · 2° tocco|Primo tiro dopo un solo evento intermedio nella stessa sequenza entro 30 s. Stima da eventi
+xg_throw_in|xG da rimessa laterale|Tiri in contesto throw_in
+#Catene e contropiede
+xg_chain|xG Chain|xG senza rigori dei possessi partecipati, una volta per giocatore. Stop al cambio squadra, interruzione, ripresa o pausa oltre 20 s
+xt_chain|xT Chain positivo|Somma xT positivo dei possessi partecipati, una volta per giocatore
+xg_fast|xG in contropiede|Contesto fastbreak del modello
+xg_chain_fast|xG Chain in contropiede|xG senza rigori nelle sequenze partecipate entro 12 s da recupero, intercetto o contrasto riuscito, fino al prossimo recupero o fine possesso
+xt_chain_fast|xT Chain in contropiede|xT positivo nella stessa finestra di 12 s da riconquista, anche senza tiro
 #Creazione
 xa|xA su tiro|xG del tiro su azione collegato all’ultimo passaggio entro 10 s e 12 m
 keypasses|Passaggi chiave|Passaggi che producono xA su tiro

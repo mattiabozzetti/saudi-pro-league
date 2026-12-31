@@ -64,20 +64,30 @@ def distribution(plays):
     counts = defaultdict(int)
     for p in plays:
         counts[p['zone']] += 1
-    cells = ''
-    peak = max(counts.values(), default=1)
-    for label, short in zip(ZONES,['Prima','1° palo','Centro','2° palo','Oltre']):
-        n = counts[label]
-        cells += (f'<div style="padding:10px 0;background:rgba(5,124,174,{.05+.24*n/peak:.3f})">'
-                  f'{short}<br><strong style="font-size:21px">{n}</strong></div>')
-    return ('<div style="text-align:center;font-size:12px;margin:10px 0">Lato battuta →'
-            '<div style="width:22%;margin:7px auto 0;border:2px solid #057cae;border-bottom:none;height:8px"></div>'
-            '<div style="display:grid;grid-template-columns:repeat(5,1fr);gap:2px;border:1px solid #91bacb">'
-            +cells+f'</div>Fuori area {counts["Fuori area"]} · N.d. {counts["N.d."]}</div>'
-            '<small>Primo arrivo in area, anche su battuta fallita. Dal centro della porta, centro fino a 2 m, pali fino a 10 m, poi prima o oltre. Lati specchiati.</small>')
+    # 12 px/m. La porta e le due aree sono in scala, con la battuta a sinistra.
+    peak = max([1]+[counts[k] for k in ZONES])
+    bounds = [18,140,236,284,380,502]
+    fills, labels = [], []
+    for i,(name,short) in enumerate(zip(ZONES,['Prima','1° palo','Centro','2° palo','Oltre'])):
+        n = counts[name]
+        x,end = bounds[i:i+2]
+        mid = (x+end)/2
+        fills.append(f'<rect x="{x}" y="34" width="{end-x}" height="198" fill="#00759e" fill-opacity="{.06+.56*n/peak:.3f}" stroke="white" stroke-width="1"/>')
+        ink = '#fff' if n/peak>.68 else '#153d4e'
+        labels.append(f'<g fill="{ink}"><title>{name} · {n}</title><text x="{mid}" y="119" font-size="13">{short}</text><text x="{mid}" y="150" font-size="28" font-weight="700">{n}</text></g>')
+    return ('<svg class="viz" role="img" aria-label="Primo arrivo in area per zona" viewBox="0 0 520 293" text-anchor="middle">'
+            '<rect width="520" height="293" rx="8" fill="#f1f7f6"/>'
+            '<text x="84" y="23" font-size="14" fill="#176382">← Lato battuta</text>'
+            '<path d="M216 34V10H304V34" fill="white" stroke="#296883" stroke-width="3"/>'
+            +''.join(fills)+
+            '<path d="M0 34H520M18 34V232H502V34M150 34V100H370V34M172 232A110 110 0 0 0 348 232" fill="none" stroke="#648f98" stroke-width="1.6"/>'
+            '<circle cx="260" cy="166" r="3" fill="#285568"/>'
+            +''.join(labels)+
+            f'<text x="80" y="266" fill="#285568" font-size="15">Fuori area · {counts["Fuori area"]}</text>'
+            f'<text x="452" y="266" fill="#285568" font-size="15">N.d. · {counts["N.d."]}</text></svg>')
 
 
-def analysis(a, direct=False):
+def analysis(a, direct=False, maps=None):
     plays = a.piece.tolist()
     stats = defaultdict(lambda:[0,0,0.,0.,0.])
     details = []
@@ -104,13 +114,24 @@ def analysis(a, direct=False):
         return '0 battute','<small>Nessuna battuta nel periodo.</small>'
     total = sum(v[2] for v in stats.values())
     hint = f'{len(a)} battute · {sum(v[1] for v in stats.values())} tiri · {fmt(total)} xG · {fmt(sum(v[3] for v in stats.values()))} xA'
-    body = '' if direct else distribution(plays)+table(['Tiro immediato','1 azione','2+ azioni','Senza tiro'],[bins])
+    body = ''
+    if not direct:
+        bins_table = table(['Tiro immediato','1 azione','2+ azioni','Senza tiro'],[bins])
+        if maps:
+            paths, density_map, sides = maps
+            body = ('<div class="piece-maps"><div>Primo arrivo'+distribution(plays)+'</div>'
+                    '<div>Traiettorie'+paths+'</div><div>Densità degli arrivi'+density_map+'</div></div>'
+                    '<div class="piece-pair"><div>'+bins_table+sides+'</div><div>')
+        else:
+            body = distribution(plays)+bins_table
     rows = [[e(name),b,s,fmt(g),fmt(x),fmt(v)] for name,(b,s,g,x,v) in
             sorted(stats.items(), key=lambda item: (-sum(item[1][2:4]),-item[1][4],-item[1][0]))]
-    body += table(['Giocatore','Battute','Tiri','xG','xA','xG da battute'],rows)
-    body += '<small>xG da battute = xG generati dal battitore, già inclusi nei tiri. '
+    body += '<div class="piece-list">'+table(['Giocatore','Battute','Tiri','xG','xA','xG da battute'],rows)+'</div>'
+    if maps:
+        body += '</div></div>'
+    body += '<details><summary>Metodo e zone</summary><small>xG da battute = xG generati dal battitore, già inclusi nei tiri. '
     if not direct:
-        body += ('Entro 30 s nello stesso possesso. Prima del primo tiro si contano gli eventi intermedi registrati, '
+        body += ('Primo arrivo anche su battuta fallita, lati specchiati. Centro entro 2 m dall’asse, pali fino a 10 m. Entro 30 s nello stesso possesso. Prima del primo tiro si contano gli eventi intermedi registrati, '
                  'esclusa la battuta. I singoli tocchi fisici non sono osservabili. xA stimati = xG del tiro dopo un passaggio riuscito di un compagno entro 10 s e 12 m dal punto di arrivo.')
-    body += '</small><details><summary style="cursor:pointer">Dettaglio delle battute</summary>'
+    body += '</small></details><details><summary>Dettaglio delle battute</summary>'
     return hint,body+table(['Partita','Zona','Sequenza fino al tiro e conclusioni','Azioni','xG','xA'],details,left=(0,1,2))+'</details>'

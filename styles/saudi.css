@@ -160,3 +160,20 @@
 .spl .profile-top .panel{margin:0 auto;max-width:470px}
 .spl .profile-top .note{padding:9px 12px}
 @media(max-width:800px){.spl .profile-top{grid-template-columns:1fr;gap:4px;margin-bottom:24px}}
+.spl .piece-maps,.spl .piece-pair{display:grid;grid-template-columns:1.2fr 1fr 1fr;gap:14px;margin:6px 0 10px}
+.spl .piece-maps>div{font-size:13px;font-weight:500;color:#36576a;min-width:0}
+.spl .piece-maps .viz{margin-top:5px}
+.spl .piece-pair{grid-template-columns:1fr 1.15fr}
+.spl .piece-pair>div{min-width:0}
+.spl .piece-pair .scroll+.scroll{margin-top:6px}
+.spl .pieces .panel{border-top:1px solid var(--line);padding-top:12px;margin-bottom:12px}
+.spl .pieces .head{margin-bottom:5px}
+.spl .pieces :is(td,th),.spl .piece-list :is(td,th){padding:5px 7px}
+.spl .piece-list .scroll{max-height:205px}
+.spl .piece-list th{position:sticky;top:0}
+.spl :is(.pieces,.paired) summary{cursor:pointer;color:#126993;font-size:13px;padding:4px 0}
+.spl .profile-families{columns:2;column-gap:26px}
+.spl .profile-families .panel{break-inside:avoid-column;margin-bottom:15px}
+.spl .profile-families .head{margin-bottom:4px}
+@media(max-width:850px){.spl .piece-maps{grid-template-columns:repeat(2,minmax(0,1fr))}.spl .piece-maps>div:first-child{grid-column:1/-1;width:min(100%,520px);justify-self:center}.spl .piece-pair{grid-template-columns:100%}.spl .profile-families{columns:1}}
+@media print{.spl .piece-list .scroll{max-height:none}.spl .profile-families{columns:auto;display:grid;grid-template-columns:1fr 1fr}}

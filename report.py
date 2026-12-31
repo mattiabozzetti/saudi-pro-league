@@ -257,7 +257,7 @@ def profile_groups(keeper):
         'Prese e uscite':['claims','punches','sweeps','pickups'],
         'Distribuzione dal fondo':FAMILIES['Riprese di gioco'],
     }
-    for k in ['Passaggi','Progressione','Valore delle azioni','Difesa e duelli','Creazione','Dribbling e conduzioni','Finalizzazione','Qualità del tiro']:
+    for k in ['Passaggi','Progressione','Valore delle azioni','Difesa e duelli','Creazione','Dribbling e conduzioni','Finalizzazione','Qualità del tiro','Finalizzazione su piazzato','Catene e contropiede']:
         groups[k]=FAMILIES[k]
     return groups
 
@@ -297,7 +297,7 @@ def profile(p,pct,selected,n,scope,minimum,unit,other=None,groups=None,touches=N
             track=f'<div class="bar-track"><div class="bar-fill" style="width:{0 if pd.isna(v) else v:.2f}%;background:{pct_color(v)}"></div>{marker}</div>'
             rows+=f'<div class="metric-row" title="{e(hint)}"><div>{e(LABELS[k])}</div><div class="metric-value">{fmt(r[k])}</div>{track}<div class="metric-pct">{score}</div></div>'
         cards.append(panel(group,'Valore e percentile',rows))
-    return out+grid(*cards)
+    return out+'<div class="profile-families">'+''.join(cards)+'</div>'
 
 
 def tactical(values,ref,caption,own='Squadra'):

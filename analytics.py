@@ -8,6 +8,7 @@ ROOT = Path(__file__).resolve().parent
 DATA = ROOT/'data'
 META = json.loads((DATA/'metriche.json').read_text())
 GROUPS = ['Possesso e progressione','Minaccia e creazione','Difesa e pressione','Transizioni e piazzati']
+from catene import CHAINS
 from indicatori import LABELS, FAMILIES, RATES, SUMS, GK
 ALL = 'Tutta la lega'
 ROLE = 'Pari ruolo'
@@ -79,7 +80,7 @@ def club_metrics(t, l):
     keeper_keys = [k for k in GK if k in SUMS]
     keeper = l[l.role.eq('Portieri')].groupby(keys)[keeper_keys].sum(min_count=1)
     games = games.drop(columns=keeper_keys, errors='ignore').join(keeper, on=keys, validate='1:1')
-    missing = [k for k in SUMS if k not in games and k in l]
+    missing = [k for k in SUMS if k not in games and k in l and k not in CHAINS]
     if missing:
         detail = l.groupby(keys)[missing].sum(min_count=1)
         games = games.join(detail, on=keys, validate='1:1')

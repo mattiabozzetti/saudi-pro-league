@@ -1758,15 +1758,28 @@ def deadballs(z, *, layout=grid, make=panel, heat=heat):
     for k in ['Corner','Punizione','Punizione diretta','Rigore','Rimessa','Rinvio','Inizio']:
         a = starts[kinds.eq(k)]
         direct = k in piazzati.DIRECT.values()
-        hint, body = piazzati.analysis(a, direct)
-        result.append(make(k + ' · contributi', hint, body))
-        if not direct:
-            result.append(make(k + ' · traiettorie', 'Dalla battuta al primo arrivo', arrows(a, complete=True)))
-            rows = [[side,len(g),int(g.ok.sum()),sum(len(p['shots']) for p in g.piece),
-                     fmt(sum(s[2] for p in g.piece for s in p['shots']))]
-                    for side,g in [('Sinistra',a[a.y>=50]),('Destra',a[a.y<50])]]
-            result.append(make(k + ' · arrivi','Per lato di battuta',
-                               heat(a,dest=True)+table(['Lato','N','Riuscite','Tiri','xG'],rows)))
+        if layout is grid and a.empty:
+            continue
+        if direct:
+            hint, body = piazzati.analysis(a, True)
+            result.append(make(k + ' · contributi', hint, body))
+            continue
+        rows = [[side,len(g),int(g.ok.sum()),sum(len(p['shots']) for p in g.piece),
+                 fmt(sum(s[2] for p in g.piece for s in p['shots']))]
+                for side,g in [('Sinistra',a[a.y>=50]),('Destra',a[a.y<50])]]
+        sides = table(['Lato','N','Riuscite','Tiri','xG'],rows)
+        paths = arrows(a, complete=True)
+        density_map = heat(a,dest=True)
+        if layout is grid:
+            hint, body = piazzati.analysis(a, maps=(paths,density_map,sides))
+            result.append(make(k,hint,body))
+        else:
+            hint, body = piazzati.analysis(a)
+            result.append(make(k + ' · contributi', hint, body))
+            result.append(make(k + ' · traiettorie', 'Dalla battuta al primo arrivo', paths))
+            result.append(make(k + ' · arrivi','Per lato di battuta',density_map+sides))
+    if layout is grid:
+        return '<div class="pieces">'+''.join(result)+'</div>' if result else EMPTY
     return layout(*result)
 
 
@@ -2187,8 +2200,10 @@ def roster(l, minimum=270):
     sections = {
         'Attacco': (
             'np_goals xg xg_npxg np_shots '
-            'np_quality psxg xg_fast xg_set'
+            'np_quality psxg'
         ),
+        'Finalizzazione su piazzato': 'xg_set xg_corner xg_fk xg_direct_fk xg_indirect_fk xg_fk_second xg_throw_in',
+        'Catene e contropiede': 'xg_chain xt_chain xg_fast xg_chain_fast xt_chain_fast',
         'Creatività': (
             'assists xa keypasses xa_cross '
             'xt_positive carry_plus takeons buildup'

@@ -217,4 +217,5 @@ def extend(d,t,l,raw,season):
         field[c]=field[c].astype('float32')
     for c in ['minute','second','period_id','type_id','outcome']:
         field[c]=field[c].astype('int16')
-    return t,l,field
+    from catene import enrich
+    return t,enrich(l,field),field
