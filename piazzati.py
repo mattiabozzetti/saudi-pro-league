@@ -34,7 +34,7 @@ def annotate(d):
         direct = r.shot and not r.own and r.context in DIRECT
         if r.dead or direct:
             play = dict(kind=r.dead or DIRECT[r.context], zone='Tiro diretto' if direct else zone(r.y,r.end_x,r.end_y),
-                        shooters=set(), shots=[], touches=0, actions=[], people={r.player_id})
+                        goal=False, shooters=set(), shots=[], touches=0, actions=[], people={r.player_id})
             play['physical'] = zone(100,r.end_x,r.end_y) if not direct else 'Tiro diretto'
             plays[r.Index] = play
             owner, start, previous, last = key, t, t, None
@@ -51,6 +51,7 @@ def annotate(d):
                         and hypot((last.end_x-r.x)*1.05,(last.end_y-r.y)*.68) <= 12):
                     creator = last.player_name
                     play['people'].add(last.player_id)
+                play['goal'] |= r.type_id==16
                 play['shooters'].add(r.player_id)
                 play['shots'].append((r.player_name,creator,r.xg if isfinite(r.xg) else 0,t-start))
                 play['people'].add(r.player_id)
@@ -100,6 +101,87 @@ def split_balls(a,kind):
             ('Destra',a[a.y.lt(100/3)])]
 
 
+# Metri dalla linea laterale sinistra e dalla linea di fondo, porta in alto.
+BOX = (13.84,24.84,30.95,37.05,43.16,54.16)
+CELLS = [(0,13.84,0,16.5),(13.84,24.84,0,16.5),
+         (43.16,54.16,0,16.5),(54.16,68,0,16.5)]
+CELLS += [(x,y,d,h) for d,h in ((0,5.5),(5.5,16.5)) for x,y in zip(BOX[1:4],BOX[2:5])]
+CELLS += [(i*68/3,(i+1)*68/3,16.5,52.5) for i in range(3)]
+
+
+def arrival_cell(x,y):
+    if not (50<=x<=100 and 0<=y<=100):
+        return None
+    lateral,depth = (100-y)*.68,(100-x)*1.05
+    # Includi i punti sulla linea dell'area nel conteggio interno.
+    if depth<=16.5 and BOX[0]<=lateral<=BOX[-1]:
+        if lateral<BOX[1]:return 1
+        if lateral>BOX[-2]:return 2
+        return (4 if depth<=5.5 else 7)+int(lateral>=BOX[2])+int(lateral>=BOX[3])
+    if depth<=16.5:return 0 if lateral<34 else 3
+    return 10+min(2,int(lateral*3/68))
+
+
+def arrival_pitch(counts,peak,side):
+    tiles,values='',''
+    for i,(l,r,t,b) in enumerate(CELLS):
+        n,shots=counts[i]
+        x,y=(l+r)*5,(t+b)*5
+        opacity=.1+.58*n/peak if n else 0
+        tiles+=f'<rect x="{l*10}" y="{t*10}" width="{(r-l)*10}" height="{(b-t)*10}" fill="#299ed1" fill-opacity="{opacity:.3f}" stroke="#94b7c8" stroke-width="1.5"/>'
+        ink='#123950' if n else '#8199a7'
+        values+=(f'<g fill="{ink}"><title>{n} corner · {shots} con tiro</title>'
+                 f'<text x="{x}" y="{y-1}" font-size="26" font-weight="700">{n}</text>'
+                 f'<text x="{x}" y="{y+20}" font-size="18">{shots}</text></g>')
+    flag=0 if side=='Sinistra' else 680
+    return (f'<svg class="viz corner-half" role="img" aria-label="Arrivi dei corner da {side.lower()}" viewBox="-8 -27 696 561" text-anchor="middle">'
+            '<rect x="0" y="0" width="680" height="525" fill="#f3f8fa"/>'+tiles+
+            '<path d="M0 0H680V525H0ZM138.4 0V165H541.6V0M248.4 0V55H431.6V0M267 165A91.5 91.5 0 0 0 413 165M248.5 525A91.5 91.5 0 0 1 431.5 525" stroke="#799fb0" stroke-width="3" fill="none"/>'
+            '<path d="M303.4 0V-21H376.6V0" fill="none" stroke="#154562" stroke-width="4"/>'
+            f'<circle cx="{flag}" cy="0" r="7" fill="#057cae"/>{values}</svg>')
+
+
+def corner_overview(groups):
+    packed=[]
+    for side,g in groups:
+        counts=defaultdict(lambda:[0,0])
+        for r in g.itertuples():
+            pair=counts[arrival_cell(r.end_x,r.end_y)]
+            pair[0]+=1
+            pair[1]+=bool(r.piece['shots'])
+        packed.append((side,g,counts))
+    peak=max([1]+[v[0] for _,_,c in packed for k,v in c.items() if k is not None])
+    out='<div class="corner-block"><b>Panoramica dei corner</b><div class="corner-pair overview-pair">'
+    for side,g,c in packed:
+        n=len(g)
+        inside=sum(c[i][0] for i in range(10) if i not in (0,3))
+        shots=sum(len(p['shots']) for p in g.piece)
+        with_shot=sum(bool(p['shots']) for p in g.piece)
+        goals=sum(p['goal'] for p in g.piece)
+        value=sum(s[2] for p in g.piece for s in p['shots'])
+        def percent(v):
+            return fmt(100*v/n,0)+'%' if n else '—'
+        out+=f'<div class="corner-summary"><strong>Corner da {side.lower()}</strong><div class="corner-numbers">'
+        for key,v,sub in [('Corner',n,''),('In area',inside,percent(inside)),('Tiri',shots,''),('xG',fmt(value),'')]:
+            out+=f'<div>{key}<span>{v}</span><small>{sub}</small></div>'
+        out+='</div><b>Punti di arrivo delle battute</b>'+arrival_pitch(c,peak,side)
+        out+='<div class="arrival-key">In ogni zona · <b>corner</b> sopra, corner che portano al tiro sotto</div>'
+        if c[None][0]:
+            out+=f'<small>Fuori mappa o senza coordinate · {c[None][0]}</small>'
+        for title,v in [('Corner che portano al tiro',with_shot),('Corner che portano al gol',goals)]:
+            out+=(f'<div class="corner-rate">{title}<span>{v}/{n} · {percent(v)}</span>'
+                  f'<div><i style="width:{100*v/max(1,n):.3f}%"></i></div></div>')
+        out+='<details><summary>Battitori, riceventi e tipo di battuta</summary>'
+        receivers=g.get('receiver_name',pd.Series(index=g.index,dtype=object)).fillna('Non identificato')
+        short=(((g.x-g.end_x)*1.05)**2+((g.y-g.end_y)*.68)**2)**.5
+        types=short.map(lambda v:'N.d.' if pd.isna(v) else 'Corto' if v<=15 else 'Oltre 15 m')
+        for title,items in [('Battitori',g.player_name),('Riceventi stimati',receivers),('Lunghezza',types)]:
+            rows=[[e(name),int(num),percent(num)] for name,num in items.value_counts().items() if num]
+            out+=table([title,'N','Quota'],rows)
+        out+='</details></div>'
+    return out+'</div></div>'
+
+
 def side_fields(a,kind):
     from campo import surface, arrows, density, draw_heat, xy, label, BLUE
     from collections import Counter
@@ -110,10 +192,13 @@ def side_fields(a,kind):
     counts=[Counter(p['physical'] for p in g.piece) for _,g in groups]
     peak=max([1]+[z[k] for z in counts for k in ZONES])
     out=''
-    if kind!='Corner':
+    if kind=='Corner':
+        out=corner_overview(groups)
+    else:
         out='<small>Zona di battuta · tre fasce di uguale larghezza, guardando verso la porta avversaria.</small>'
     titles=['Punto di tiro · punizioni dirette'] if direct else ['Primo arrivo','Traiettorie · passa sulle frecce per i dettagli','Densità degli arrivi']
     for mode,title in enumerate(titles):
+        if kind=='Corner' and mode==0:continue
         out+=f'<div class="corner-block"><b>{title}</b><div class="corner-pair lanes-{len(groups)}">'
         for i,(side,g) in enumerate(groups):
             value=sum(s[2] for p in g.piece for s in p['shots'])

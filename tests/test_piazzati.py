@@ -30,10 +30,18 @@ class Piazzati(unittest.TestCase):
         self.assertEqual(a.piece.iloc[1]['shooters'], {3})
         self.assertNotIn(2,a.piece.iloc[1]['shooters'])
         html=analysis(a.assign(ok=True,xt=0,y=[99,1,1,1]),split="Corner")[1]
-        self.assertEqual(html.count('aria-label="Campo da sinistra a destra"'),6)
-        self.assertEqual(html.count('Sinistra · 1 battuta ·'),3)
-        self.assertEqual(html.count('Destra · 3 battute ·'),3)
+        self.assertEqual(html.count('aria-label="Campo da sinistra a destra"'),4)
+        self.assertEqual(html.count('Sinistra · 1 battuta ·'),2)
+        self.assertEqual(html.count('Destra · 3 battute ·'),2)
         self.assertEqual(html.count('class="piece-tip"'),4)
+        self.assertEqual(html.count('class="viz corner-half"'),2)
+        self.assertIn('1/3 · 33%',html)
+
+    def test_arrivi(self):
+        from piazzati import arrival_cell,CELLS
+        for i,(l,r,t,b) in enumerate(CELLS):
+            self.assertEqual(arrival_cell(100-(t+b)/2.1,100-(l+r)/1.36),i)
+        self.assertIsNone(arrival_cell(49,50))
 
     def test_arrow_detail(self):
         from campo import arrows

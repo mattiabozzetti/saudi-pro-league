@@ -83,6 +83,7 @@ def read_field(season, ids, l, path=None):
     )
 
     d['player_name'] = d.player_id.map(names).fillna('N.d.')
+    d['receiver_name'] = d.receiver.map(names)
     d['ok'] = d.outcome.eq(1)
 
     d['prog20'] = (
