@@ -155,7 +155,7 @@ def surface(content, under='', hint='Direzione di gioco', color=BLUE):
 
     {under}
 
-    <g stroke="#9bb6c3" stroke-width="1.25" fill="none">
+    <g class="pitch-lines" stroke="#9bb6c3" stroke-width="1.25" fill="none">
 
     <path d="
     M17 16H542V356H17Z
@@ -527,7 +527,9 @@ def arrows(d, carry=False, c=BLUE, *, complete=False):
         if complete:
             xg = sum(shot[2] for shot in r.piece['shots'])
             who = f'{e(r.player_name)} · {r.minute}′{int(r.second):02} · {fmt(xg,3)} xG'
-            game = f'{e(r.fixture)} · {e(r.piece["zone"])}'
+            zone = (piazzati.CELL_NAMES[piazzati.destination(r)]
+                    if r.piece.get("kind") in piazzati.SPLIT_KINDS else r.piece["zone"])
+            game = f'{e(r.fixture)} · {e(zone)}'
             info = who+' · '+game
             attrs = f'class="piece-arrow" tabindex="0" aria-label="{info}"'
             hit = (f'<path d="M{x:.1f} {y:.1f}L{X:.1f} {Y:.1f}" '
@@ -1777,7 +1779,7 @@ def deadballs(z, *, layout=grid, make=panel, heat=heat):
         direct = k in piazzati.DIRECT.values()
         if layout is grid and a.empty:
             continue
-        if k in ('Corner','Punizione','Punizione diretta'):
+        if k in piazzati.SPLIT_KINDS:
             hint,body=piazzati.analysis(a,direct=direct,split=k)
             result.append(make(k,hint,body))
             continue

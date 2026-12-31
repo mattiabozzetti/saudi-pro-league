@@ -35,7 +35,21 @@ class Piazzati(unittest.TestCase):
         self.assertEqual(html.count('Destra · 3 battute ·'),2)
         self.assertEqual(html.count('class="piece-tip"'),4)
         self.assertEqual(html.count('class="viz corner-half"'),2)
-        self.assertIn('1/3 · 33%',html)
+        self.assertNotIn('corner-rate',html)
+        self.assertIn('Con tiro <b>1</b> <small>33,3%</small>',html)
+        self.assertIn('scope="colgroup"',html)
+        self.assertEqual(html.count('class="pitch-lines"'),6)
+        from campo import deadballs
+        for piece in a.piece:
+            piece['kind']='Rimessa'
+        throw=deadballs(a.assign(ok=True,xt=0,y=[99,1,1,1],end_x=[42,80,95,96]))
+        self.assertIn('Rimesse da sinistra',throw)
+        self.assertIn('Rimesse da destra',throw)
+        self.assertIn('Metà difensiva · 1',throw)
+        self.assertNotIn('Primo arrivo',throw)
+        self.assertEqual(throw.count('class="viz corner-half"'),2)
+        self.assertEqual(throw.count('class="zone-detail"'),3)
+        self.assertEqual(throw.count('class="piece-tip"'),4)
 
     def test_arrivi(self):
         from piazzati import arrival_cell,CELLS

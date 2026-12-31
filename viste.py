@@ -154,7 +154,7 @@ def paired_maps(sides,roster,view,filters=None):
     peaks=[max((abs(x[1]).max() for x in pair if x is not None),default=0) for pair in zip(*densities,strict=True)]
     out='<div class="paired">'
     for pair in zip(*rendered,strict=True):
-        if pair[0][0] in ('Corner','Punizione','Punizione diretta'):
+        if pair[0][0] in c.piazzati.SPLIT_KINDS:
             for i,(_,hint,body) in enumerate(pair):
                 out+=f'<div class="corner-team">{ui.panel(pair[0][0]+" · "+sides[i][1],hint,body)}</div>'
             continue
