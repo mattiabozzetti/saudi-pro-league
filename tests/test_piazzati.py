@@ -6,7 +6,8 @@ from piazzati import annotate, zone, analysis
 class Piazzati(unittest.TestCase):
     def test_sides(self):
         for y in (1,99):
-            self.assertEqual(zone(y,93,50),'Centro porta')
+            self.assertEqual(zone(y,93,50),'Centro · dietro')
+            self.assertEqual(zone(y,96,50),'Centro · area piccola')
             self.assertEqual(zone(y,80,50),'Fuori area')
         self.assertEqual(zone(99,93,60),zone(1,93,40))
         self.assertEqual(zone(1,93,60),'Secondo palo')
@@ -26,3 +27,13 @@ class Piazzati(unittest.TestCase):
         self.assertEqual([p['touches'] for p in a.piece],[0,1,0,0])
         self.assertEqual(a.piece.iloc[1]['shots'][0][1],'2')
         self.assertIn('0,50 xA',analysis(a)[0])
+
+    def test_arrow_detail(self):
+        from campo import arrows
+        d=pd.DataFrame([dict(x=100,y=0,end_x=95,end_y=50,ok=True,xt=.01,
+             player_name='Rossi',minute=32,second=5,fixture='A – B',match_id=1,
+             piece={'shots':[('Test',None,.23,3)],'zone':'Centro · area piccola'})])
+        html=arrows(d,complete=True)
+        self.assertIn('Rossi · 32′05 · 0,230 xG · A – B',html)
+        self.assertIn('class="piece-tip"',html)
+        self.assertIn('viewBox="0 0 560 407"',html)

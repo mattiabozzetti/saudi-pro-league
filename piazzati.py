@@ -4,7 +4,7 @@ from collections import defaultdict
 import pandas as pd
 from report import e, fmt, table
 
-ZONES = ['Prima del palo','Primo palo','Centro porta','Secondo palo','Oltre il secondo']
+ZONES = ['Prima del palo','Primo palo','Centro · area piccola','Centro · dietro','Secondo palo','Oltre il secondo']
 DIRECT = {'direct_fk':'Punizione diretta','penalty':'Rigore'}
 STOP = {2,4,5,6,27,30,58}
 
@@ -15,7 +15,11 @@ def zone(y, x2, y2):
     if x2 < 100-16.5/1.05 or abs(y2-50)*.68 > 20.16:
         return 'Fuori area'
     lateral = (y2-50)*.68*(1 if y >= 50 else -1)
-    return ZONES[sum(lateral < limit for limit in (10,2,-2,-10))]
+    if abs(lateral) <= 2:
+        return 'Centro · area piccola' if x2 >= 100-5.5/1.05 else 'Centro · dietro'
+    if lateral > 2:
+        return 'Prima del palo' if lateral > 10 else 'Primo palo'
+    return 'Oltre il secondo' if lateral < -10 else 'Secondo palo'
 
 
 def annotate(d):
@@ -68,13 +72,16 @@ def distribution(plays):
     peak = max([1]+[counts[k] for k in ZONES])
     bounds = [18,140,236,284,380,502]
     fills, labels = [], []
-    for i,(name,short) in enumerate(zip(ZONES,['Prima','1° palo','Centro','2° palo','Oltre'])):
+    for i,(name,short) in enumerate(zip(ZONES,['Prima','1° palo','Piccola','Dietro','2° palo','Oltre'])):
         n = counts[name]
-        x,end = bounds[i:i+2]
+        col = i if i<3 else i-1
+        x,end = bounds[col:col+2]
         mid = (x+end)/2
-        fills.append(f'<rect x="{x}" y="34" width="{end-x}" height="198" fill="#00759e" fill-opacity="{.06+.56*n/peak:.3f}" stroke="white" stroke-width="1"/>')
+        y,h,ty = {2:(34,66,51),3:(100,132,186)}.get(i,(34,198,119))
+        fills.append(f'<rect x="{x}" y="{y}" width="{end-x}" height="{h}" fill="#00759e" fill-opacity="{.06+.56*n/peak:.3f}" stroke="white" stroke-width="1"/>')
         ink = '#fff' if n/peak>.68 else '#153d4e'
-        labels.append(f'<g fill="{ink}"><title>{name} · {n}</title><text x="{mid}" y="119" font-size="13">{short}</text><text x="{mid}" y="150" font-size="28" font-weight="700">{n}</text></g>')
+        size = 12 if col==2 else 15
+        labels.append(f'<g fill="{ink}"><title>{name} · {n}</title><text x="{mid}" y="{ty}" font-size="{size}">{short}</text><text x="{mid}" y="{ty+32}" font-size="27" font-weight="700">{n}</text></g>')
     return ('<svg class="viz" role="img" aria-label="Primo arrivo in area per zona" viewBox="0 0 520 293" text-anchor="middle">'
             '<rect width="520" height="293" rx="8" fill="#f1f7f6"/>'
             '<text x="84" y="23" font-size="14" fill="#176382">← Lato battuta</text>'
@@ -114,24 +121,34 @@ def analysis(a, direct=False, maps=None):
         return '0 battute','<small>Nessuna battuta nel periodo.</small>'
     total = sum(v[2] for v in stats.values())
     hint = f'{len(a)} battute · {sum(v[1] for v in stats.values())} tiri · {fmt(total)} xG · {fmt(sum(v[3] for v in stats.values()))} xA'
-    body = ''
-    if not direct:
-        bins_table = table(['Tiro immediato','1 azione','2+ azioni','Senza tiro'],[bins])
-        if maps:
-            paths, density_map, sides = maps
-            body = ('<div class="piece-maps"><div>Primo arrivo'+distribution(plays)+'</div>'
-                    '<div>Traiettorie'+paths+'</div><div>Densità degli arrivi'+density_map+'</div></div>'
-                    '<div class="piece-pair"><div>'+bins_table+sides+'</div><div>')
-        else:
-            body = distribution(plays)+bins_table
     rows = [[e(name),b,s,fmt(g),fmt(x),fmt(v)] for name,(b,s,g,x,v) in
             sorted(stats.items(), key=lambda item: (-sum(item[1][2:4]),-item[1][4],-item[1][0]))]
-    body += '<div class="piece-list">'+table(['Giocatore','Battute','Tiri','xG','xA','xG da battute'],rows)+'</div>'
-    if maps:
-        body += '</div></div>'
+    people = '<div class="piece-list">'+table(['Giocatore','Battute','Tiri','xG','xA','xG da battute'],rows)+'</div>'
+    body = people
+    if not direct:
+        bins_table = table(['Tiro immediato','1 azione','2+ azioni','Senza tiro'],[bins])
+        zones = []
+        for name in [*ZONES,'Fuori area','N.d.']:
+            subset = [p for p in plays if p['zone']==name]
+            if not subset and name=='N.d.':
+                continue
+            shots = [s for p in subset for s in p['shots']]
+            zones.append([name,len(subset),fmt(100*len(subset)/len(plays),1)+'%',len(shots),fmt(sum(s[2] for s in shots))])
+        summary = table(['Destinazione','N','Quota','Tiri','xG'],zones)
+        if maps:
+            paths, density_map, sides = maps
+            def section(title,chart,aside):
+                return (f'<div class="piece-section"><div><b>{title}</b>{chart}</div>'
+                        f'<div>{aside}</div></div>')
+            body = section('Primo arrivo',distribution(plays),summary)
+            body += section('Traiettorie · passa sulle frecce per i dettagli',paths,people)
+            body += section('Densità degli arrivi',density_map,
+                            '<b>Sequenza fino al tiro</b>'+bins_table+'<b>Lato della battuta</b>'+sides)
+        else:
+            body = distribution(plays)+summary+bins_table+people
     body += '<details><summary>Metodo e zone</summary><small>xG da battute = xG generati dal battitore, già inclusi nei tiri. '
     if not direct:
-        body += ('Primo arrivo anche su battuta fallita, lati specchiati. Centro entro 2 m dall’asse, pali fino a 10 m. Entro 30 s nello stesso possesso. Prima del primo tiro si contano gli eventi intermedi registrati, '
+        body += ('Primo arrivo anche su battuta fallita, lati specchiati. Centro entro 2 m dall’asse. Area piccola fino a 5,5 m dalla linea di porta, dietro da 5,5 a 16,5 m. Pali fino a 10 m dall’asse. Entro 30 s nello stesso possesso. Prima del primo tiro si contano gli eventi intermedi registrati, '
                  'esclusa la battuta. I singoli tocchi fisici non sono osservabili. xA stimati = xG del tiro dopo un passaggio riuscito di un compagno entro 10 s e 12 m dal punto di arrivo.')
     body += '</small></details><details><summary>Dettaglio delle battute</summary>'
     return hint,body+table(['Partita','Zona','Sequenza fino al tiro e conclusioni','Azioni','xG','xA'],details,left=(0,1,2))+'</details>'

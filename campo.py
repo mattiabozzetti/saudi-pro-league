@@ -520,22 +520,38 @@ def arrows(d, carry=False, c=BLUE, *, complete=False):
             else r.xt
         )
 
+        info = f'{e(r.player_name)} · {r.minute}′ · {fmt(xt_value,3)} xT'
+        hit = tip = ''
+        attrs = f'opacity="{opacity}"'
+        if complete:
+            xg = sum(shot[2] for shot in r.piece['shots'])
+            who = f'{e(r.player_name)} · {r.minute}′{int(r.second):02} · {fmt(xg,3)} xG'
+            game = f'{e(r.fixture)} · {e(r.piece["zone"])}'
+            info = who+' · '+game
+            attrs = f'class="piece-arrow" tabindex="0" aria-label="{info}"'
+            hit = (f'<path d="M{x:.1f} {y:.1f}L{X:.1f} {Y:.1f}" '
+                   'stroke="transparent" stroke-width="6" pointer-events="stroke"/>')
+            tip = ('<g class="piece-tip" pointer-events="none" text-anchor="middle" fill="white">'
+                   '<rect x="3" y="358" width="554" height="46" rx="6" fill="#16374b"/>'
+                   f'<text x="280" y="376" font-size="15" font-weight="600">{who}</text>'
+                   f'<text x="280" y="395" font-size="12">{game}</text></g>')
         s += (
-            f'<g opacity="{opacity}" fill="{color}">'
-            f'<title>{e(r.player_name)} · '
-            f'{r.minute}′ · '
-            f'{fmt(xt_value, 3)} xT</title>'
+            f'<g {attrs} fill="{color}">'
+            f'<title>{info}</title>{hit}'
             f'<path d="M{x:.1f} {y:.1f}L{X:.1f} {Y:.1f}" '
             f'stroke="{color}" '
             f'stroke-width="1.4" {dash}/>'
             f'<path d="M0 0L-7 -3L-7 3Z" '
             f'transform="translate({X:.1f} {Y:.1f}) '
             f'rotate({angle:.1f})"/>'
-            '</g>'
+            f'{tip}</g>'
         )
 
+    field = surface(s, color=c)
+    if complete:
+        field = field.replace('viewBox="0 0 560 383"', 'viewBox="0 0 560 407"').replace('class="viz"', 'class="viz piece-field"')
     return (
-        surface(s, color=c)
+        field
         + legend(
             (
                 c,

@@ -21,8 +21,8 @@ class Catene(unittest.TestCase):
         self.assertEqual(out.at[3,'xg_chain_fast'],0)
 
     def test_campo(self):
-        svg=distribution([{'zone':'Centro porta'}]*3)
-        self.assertIn('Centro porta · 3',svg)
+        svg=distribution([{'zone':'Centro · area piccola'}]*3)
+        self.assertIn('Centro · area piccola · 3',svg)
         self.assertIn('Primo palo · 0',svg)
         self.assertIn('<svg',svg)
 
